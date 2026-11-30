@@ -38,7 +38,8 @@
 ;;   - Registers csharp-ls for `.cshtml' (Razor) files too, via a thin
 ;;     `web-mode'-derived `eglot-csharp-cshtml-mode', sharing the same
 ;;     connection as a project's .cs buffers rather than starting a second,
-;;     redundant csharp-ls process
+;;     redundant csharp-ls process (`.cshtml' files need an
+;;     `auto-mode-alist' entry to use it; see the README)
 ;;   - Enables `useMetadataUris' so that go-to-definition, go-to-implementation,
 ;;     and find-references all navigate into decompiled BCL/NuGet sources
 ;;   - Enables `razorSupport' so that `.cshtml' documents get diagnostics,
@@ -56,10 +57,11 @@
 ;;
 ;; Usage:
 ;;
-;;   (require 'eglot-csharp)
+;;   (add-hook 'csharp-mode-hook #'eglot-csharp-mode)
+;;   (add-hook 'csharp-ts-mode-hook #'eglot-csharp-mode)
 ;;
-;;   Then open any .cs file in a project that has a .sln or .csproj —
-;;   `eglot-csharp-mode' activates eglot automatically via the mode hook.
+;;   Then open any .cs file in a project that has a .sln or .csproj.
+;;   Loading the package alone changes nothing.
 ;;
 ;; Or activate manually:
 ;;
@@ -105,28 +107,6 @@ navigate into decompiled BCL and NuGet sources.  Requires csharp-ls ≥ 0.21."
 Each decompiled file is cached here as a plain .cs file so Emacs can open it
 without special handling on subsequent visits."
   :type 'string
-  :group 'eglot-csharp)
-
-(defun eglot-csharp--set-enable-cshtml (symbol value)
-  "Set SYMBOL to VALUE, adding or removing the `.cshtml' association."
-  (set-default symbol value)
-  (if value
-      (add-to-list 'auto-mode-alist '("\\.cshtml\\'" . eglot-csharp-cshtml-mode))
-    (setq auto-mode-alist
-          (delete '("\\.cshtml\\'" . eglot-csharp-cshtml-mode) auto-mode-alist))))
-
-(defcustom eglot-csharp-enable-cshtml t
-  "Associate `.cshtml' files with `eglot-csharp-cshtml-mode'.
-
-Set to nil if you don't want `.cshtml' files touched by this package at
-all (e.g. you use a different major mode or LSP setup for Razor views).
-
-The association is autoloaded, so it is in place before the package
-loads.  Set this to nil before the package's autoloads run (e.g. early in
-your init file), or with `setopt' or Customize at any time."
-  :type 'boolean
-  :set #'eglot-csharp--set-enable-cshtml
-  :initialize #'custom-initialize-reset
   :group 'eglot-csharp)
 
 (defcustom eglot-csharp-razor-support t
@@ -274,7 +254,7 @@ writes it to a per-project cache file, and returns that file path so Emacs
 opens it as a normal file.  ARGS' car is the `csharp:/' URI itself; the
 rest, like _OPERATION, are ignored — this handler always does the same
 thing regardless of which `file-name-handler-alist' operation dispatched
-to it (see the installation form below for why).
+to it (see `eglot-csharp--setup' for why).
 
 Modeled after eglot-java's `eglot-java--jdt-uri-handler':
 https://github.com/yveszoundi/eglot-java/blob/main/eglot-java.el"
@@ -306,12 +286,6 @@ https://github.com/yveszoundi/eglot-java/blob/main/eglot-java.el"
       (with-temp-file sidecar
         (insert uri)))
     cache-file))
-
-;; Register the handler globally at load time.  The handler must be present
-;; whenever csharp-ls is running, not only while a particular buffer's minor
-;; mode is active, because eglot may resolve `csharp:/' URIs at any time.
-(add-to-list 'file-name-handler-alist
-             (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler))
 
 ;;; Server settings
 
@@ -408,16 +382,9 @@ only job is to give `.cshtml' buffers a distinct major-mode symbol that
 buffers (`.html', `.php', `.vue', ...) that have nothing to do with C#.
 
 `web-mode' itself is not a dependency of this package — it must be
-installed separately to use this mode.  See `eglot-csharp-enable-cshtml'
-to disable this mode's `auto-mode-alist' entry below.")
-
-;; Autoloaded, so `.cshtml' files open in `eglot-csharp-cshtml-mode' before
-;; the package loads.  `eglot-csharp-enable-cshtml' may be unbound here; a nil
-;; value set before this runs is respected, and its `:set' function handles
-;; later changes.
-;;;###autoload
-(unless (and (boundp 'eglot-csharp-enable-cshtml) (not eglot-csharp-enable-cshtml))
-  (add-to-list 'auto-mode-alist '("\\.cshtml\\'" . eglot-csharp-cshtml-mode)))
+installed separately to use this mode.  The package doesn't claim
+`.cshtml' files itself: add an `auto-mode-alist' entry for them, as the
+README shows.")
 
 ;;; Minor mode
 
@@ -497,8 +464,15 @@ function among its elements."
   "Install what every csharp-ls connection needs, once.
 
 Done when `eglot-csharp-mode' is first enabled rather than at load time;
-`advice-add' is a no-op when the advice is already there."
-  (advice-add 'eglot-path-to-uri :around #'eglot-csharp--path-to-uri))
+both forms are no-ops when what they add is already there.
+
+The `csharp:/' handler is global, not tied to a buffer's minor mode,
+because eglot may resolve `csharp:/' URIs at any time while csharp-ls
+runs.  Those URIs come only from a server this mode started, so the
+handler is always in place before the first one arrives."
+  (advice-add 'eglot-path-to-uri :around #'eglot-csharp--path-to-uri)
+  (add-to-list 'file-name-handler-alist
+               (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler)))
 
 (defun eglot-csharp--activate ()
   "Set up csharp-ls and start eglot for the current buffer."

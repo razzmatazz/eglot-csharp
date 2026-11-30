@@ -85,6 +85,8 @@ deletes the copy afterwards."
   `(let* ((,dir (file-name-as-directory (make-temp-file "eglot-csharp-itest" t)))
           (csharp-mode-hook '(eglot-csharp-mode))
           (eglot-csharp-cshtml-mode-hook '(eglot-csharp-mode))
+          (auto-mode-alist (cons '("\\.cshtml\\'" . eglot-csharp-cshtml-mode)
+                                 auto-mode-alist))
           (eglot-csharp-itest--loaded nil)
           (eglot-csharp-itest--solutions nil)
           ;; Navigating saves the known projects, by default in a

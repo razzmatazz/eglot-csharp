@@ -117,22 +117,20 @@ M-x eglot-csharp-mode
 
 ### `.cshtml` (Razor) support
 
-`.cshtml` files are automatically associated with `eglot-csharp-cshtml-mode` — a thin
-wrapper around [`web-mode`](https://web-mode.org/) that gives Razor views their own
-major-mode symbol without affecting other `web-mode` buffers (`.html`, `.php`, `.vue`,
-...). `web-mode` itself is **not** a dependency of this package and must be installed
-separately. Wire up eglot the same way as for `.cs` files:
+`eglot-csharp-cshtml-mode` is a thin wrapper around [`web-mode`](https://web-mode.org/)
+that gives Razor views their own major-mode symbol without affecting other `web-mode`
+buffers (`.html`, `.php`, `.vue`, ...). `web-mode` itself is **not** a dependency of this
+package and must be installed separately. The package doesn't claim `.cshtml` files
+itself; opt in, and wire up eglot the same way as for `.cs` files:
 
 ```elisp
+(add-to-list 'auto-mode-alist '("\\.cshtml\\'" . eglot-csharp-cshtml-mode))
 (add-hook 'eglot-csharp-cshtml-mode-hook #'eglot-csharp-mode)
 ```
 
 Opening a `.cshtml` file in a project whose `.cs` files are already managed by
 `eglot-csharp-mode` (or vice versa) shares the *same* `csharp-ls` connection rather than
 starting a second one — see [DESIGN.md](DESIGN.md) for why that matters and how it works.
-
-Set `eglot-csharp-enable-cshtml` to `nil` (early in your init file, or with `setopt`) if
-you'd rather manage `.cshtml`'s major mode / eglot activation yourself.
 
 ## Customization
 
@@ -141,7 +139,6 @@ you'd rather manage `.cshtml`'s major mode / eglot activation yourself.
 | `eglot-csharp-server-program` | `"csharp-ls"` | Path or name of the `csharp-ls` executable |
 | `eglot-csharp-use-metadata-uris` | `t` | Enable `csharp:/` URIs for decompiled sources |
 | `eglot-csharp-metadata-cache-directory` | `".cache/eglot-csharp/metadata"` | Cache directory for decompiled files, relative to the project root |
-| `eglot-csharp-enable-cshtml` | `t` | Associate `.cshtml` files with `eglot-csharp-cshtml-mode` |
 | `eglot-csharp-razor-support` | `t` | Enable csharp-ls's Razor (`.cshtml`) document support |
 | `eglot-csharp-analyzers-enabled` | `nil` | Run Roslyn analyzers as part of diagnostics (IDE style rules, NuGet analyzers); increases latency |
 | `eglot-csharp-apply-formatting-options` | `nil` | Let csharp-ls use client-supplied formatting options (may override `.editorconfig`) |
