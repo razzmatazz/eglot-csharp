@@ -1,0 +1,89 @@
+# Plan: Integration Test Against a Real csharp-ls
+
+## Goal
+
+Catch in CI what the ERT suite can't: that csharp-ls starts, loads a
+solution, and receives our settings.
+
+## Background
+
+CI (`.github/workflows/test.yml`, `make ci`) runs compile, lint and ERT
+tests on Emacs 30.2 and 31.1 in Docker. The ERT tests cover in-process
+logic only; anything needing a server uses a throwaway pipe process. The
+image has no .NET SDK and no csharp-ls.
+
+Gaps:
+
+- csharp-ls 0.29.0 needs the .NET 11 SDK; nothing checks that the
+  documented setup works.
+- We test what we send in `initializationOptions`, not that csharp-ls
+  accepts it. A key-name mismatch, like the 0.1.x bug, would pass CI.
+- Solution loading and `csharp:/` navigation, including decompiled
+  sources, are never exercised.
+
+csharp-ls 0.29.0's `$/csharp/debugInfo` reports the effective
+configuration, which lets a test check our settings arrived.
+
+## Design
+
+### Image
+
+Add an `integration` stage to the `Dockerfile`, built on the existing
+image:
+
+- .NET 11 SDK via `dotnet-install.sh --channel 11.0` (check first whether
+  Ubuntu 26.04 packages it).
+- `dotnet tool install --global csharp-ls --version 0.29.0`, pinned so a
+  new release can't break CI unannounced; bump it on purpose.
+
+The plain ERT jobs keep using the smaller image.
+
+### Fixture
+
+`test/fixtures/hello/`: one `.sln`, one `.csproj` targeting `net10.0`
+(also proves older targets load under SDK 11), one `Program.cs` using
+`Console.WriteLine`. Restore it in the image build, or rely on csharp-ls's
+new automatic restore and allow for the time it takes.
+
+### Test
+
+`test/eglot-csharp-integration-tests.el`, separate from the unit suite:
+
+1. Open `Program.cs` in `csharp-mode` (built into Emacs 30+, needs no
+   grammar), enable `eglot-csharp-mode` with non-default settings, e.g.
+   `eglot-csharp-log-level` "debug".
+2. Wait, with a timeout, until the connection is up and the solution has
+   loaded. Find out what signals "loaded": `$/progress` end, or polling
+   `$/csharp/debugInfo`.
+3. Call `$/csharp/debugInfo`; check the effective configuration matches
+   what we set. Look at the response shape first.
+4. `textDocument/definition` on `Console`: expect a `csharp:/` URI, and
+   that `find-file` on it gives a read-only buffer with decompiled
+   source.
+5. Shut the server down in an `unwind-protect`.
+
+### Make and CI
+
+- `make integration`: builds the `integration` image and runs the new
+  test file.
+- New CI job on Emacs 31.1 only, since it tests the server side, not
+  Emacs compatibility. Cache the image layers and the NuGet folder.
+- Not part of `make ci`, which stays fast.
+
+## Open questions
+
+- Does csharp-ls read `solutionPathOverride` and `analyzersEnabled` only
+  at `initialize`? Testing both delivery paths here would settle whether
+  `eglot-workspace-configuration` could replace those options (see
+  [simplify-eglot-csharp.md](simplify-eglot-csharp.md)).
+- Image size and job time with the SDK; consider running the job only on
+  `main` and on a schedule if it's slow.
+
+## Steps
+
+1. Dockerfile stage and `make integration`.
+2. Fixture solution.
+3. Test file, starting with steps 1–3; add navigation once that's stable.
+4. CI job.
+5. README "Testing" section: what the integration test covers and how to
+   run it.
