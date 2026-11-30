@@ -35,12 +35,6 @@ out its capabilities, while workspace configuration arrives after
 for Razor. Nobody has asked to turn it off, and it is untested; revisit if
 someone does.
 
-Cache location: the integration test plan found that a cache outside the
-project root would stop a leaked `file://` URI from pulling decompiled
-files into the project. Decide whether the `defconst` keeps
-`.cache/eglot-csharp/metadata` under the root or moves it out; if it
-moves, that's a separate CHANGELOG line.
-
 This is a breaking change: the six pass-throughs shipped in 0.2.0.
 
 ## Code
@@ -95,6 +89,30 @@ This is a breaking change: the six pass-throughs shipped in 0.2.0.
    contradict the change, e.g. "**Breaking:** require csharp-ls 0.29.0+;
    removed the csharp-ls setting options, set them in
    `eglot-workspace-configuration` instead."
+
+## To discuss when implementing
+
+Suggestions from checking this plan against the code; settle each before
+or during the work.
+
+- **Cache location.** The integration test plan found that a cache
+  outside the project root would stop a leaked `file://` URI from
+  pulling decompiled files into the project. Keep
+  `.cache/eglot-csharp/metadata` under the root, or move it out (e.g.
+  under `user-emacs-directory`, keyed by project)? Moving it is a
+  separate CHANGELOG line.
+- **`debugMode` sent late.** The integration tests need it for
+  `$/csharp/debugInfo`. If csharp-ls ignores it from workspace
+  configuration, either keep it in the constant `initializationOptions`
+  for tests only (e.g. a test-bound internal variable), or read the
+  configuration some other way.
+- **`razorSupport` sent late.** Add an integration case that turns it off
+  through `eglot-workspace-configuration`, to replace the caveat's guess
+  with a finding, or leave it until someone asks.
+- **Docstring rationale.** Which of the cut docstring text is worth
+  moving to `DESIGN.md`, and which is already there or can go.
+- **CHANGELOG wording.** One folded breaking line, or a separate line for
+  the removed options.
 
 ## Out of scope
 
