@@ -3,7 +3,13 @@
 ## Goal
 
 Catch in CI what the ERT suite can't: that csharp-ls starts, loads a
-solution, and receives our settings.
+solution, receives our settings, and that navigation into decompiled
+sources works.
+
+Do this before [inert-on-load.md](inert-on-load.md) and
+[simplify-eglot-csharp.md](simplify-eglot-csharp.md): both change how the
+`csharp:/` handler and `eglot-path-to-uri` advice are installed, and only a
+real server returns `csharp:/` URIs.
 
 ## Background
 
@@ -60,7 +66,18 @@ new automatic restore and allow for the time it takes.
 4. `textDocument/definition` on `Console`: expect a `csharp:/` URI, and
    that `find-file` on it gives a read-only buffer with decompiled
    source.
-5. Shut the server down in an `unwind-protect`.
+5. From the decompiled buffer, `textDocument/definition` on a type in a
+   signature (e.g. `TextWriter`) lands in another decompiled buffer. This
+   exercises the `eglot-path-to-uri` advice.
+6. Shut the server down in an `unwind-protect`.
+
+Navigation (4–5) is part of the first version, not a later addition: it is
+what guards the handler and advice changes in inert-on-load.
+
+Write the setup (open fixture, wait for load, tear down) as reusable
+helpers, so later plans can add cases. inert-on-load adds one: two buffers
+on one server, disabling the mode in one leaves the other working. It
+can't go in now, since today disabling the mode shuts the server down.
 
 ### Make and CI
 
@@ -83,7 +100,7 @@ new automatic restore and allow for the time it takes.
 
 1. Dockerfile stage and `make integration`.
 2. Fixture solution.
-3. Test file, starting with steps 1–3; add navigation once that's stable.
+3. Test file with all of the test steps above, navigation included.
 4. CI job.
 5. README "Testing" section: what the integration test covers and how to
    run it.
