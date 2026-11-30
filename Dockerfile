@@ -21,7 +21,7 @@ RUN curl -fsSL --retry 5 https://ftp.gnu.org/gnu/emacs/emacs-${EMACS}.tar.xz | t
     make -j"$(nproc)" && \
     make install
 
-FROM ubuntu:26.04
+FROM ubuntu:26.04 AS test
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -33,3 +33,27 @@ COPY --from=build /opt/emacs /opt/emacs
 ENV PATH="/opt/emacs/bin:/root/.local/bin:$PATH"
 
 RUN curl -fsSL https://raw.githubusercontent.com/emacs-eask/cli/master/webinstall/install.sh | sh
+
+# For test/eglot-csharp-integration-tests.el: the .NET SDK and a pinned
+# csharp-ls.  Ubuntu 26.04 packages only SDK 10, and csharp-ls 0.29.0 needs
+# SDK 11.  Bump CSHARP_LS on purpose, not by accident.
+FROM test AS integration
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libicu78 && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV DOTNET_ROOT=/opt/dotnet \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1
+ENV PATH="$DOTNET_ROOT:/root/.dotnet/tools:$PATH"
+
+RUN curl -fsSL --retry 5 https://dot.net/v1/dotnet-install.sh | \
+      bash -s -- --channel 11.0 --install-dir "$DOTNET_ROOT"
+
+ARG CSHARP_LS=0.29.0
+RUN dotnet tool install --global csharp-ls --version "$CSHARP_LS"
+
+# Restore the fixture once, so a test run needs no network.
+COPY test/fixtures /tmp/fixtures
+RUN dotnet restore /tmp/fixtures/hello/Hello.sln && rm -rf /tmp/fixtures
