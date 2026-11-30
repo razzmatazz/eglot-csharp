@@ -111,7 +111,10 @@ can't go in now, since today disabling the mode shuts the server down.
   generated file either way. A cache outside the project root would stop
   a leaked `file://` URI from pulling the file into the project.
 - Image size and job time with the SDK; consider running the job only on
-  `main` and on a schedule if it's slow.
+  `main` and on a schedule if it's slow. **Answered: not needed.** The
+  integration image is 1.33 GB against 442 MB, but a whole CI job takes
+  under 3 minutes on a cold cache and about 1.5 with cached layers; the
+  integration tests themselves take about 20 s.
 
 ## Steps
 
