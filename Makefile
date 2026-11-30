@@ -2,6 +2,7 @@
 EMACS ?= 31.1
 IMAGE := eglot-csharp-test:emacs-$(EMACS)
 INTEGRATION_IMAGE := eglot-csharp-integration:emacs-$(EMACS)
+ROSLYN_IMAGE := eglot-csharp-roslyn:emacs-$(EMACS)
 
 DOCKER := $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null)
 ifeq ($(DOCKER),)
@@ -10,7 +11,8 @@ endif
 
 RUN = $(DOCKER) run --rm -v "$(CURDIR)":/src -w /src $(IMAGE)
 
-.PHONY: ci image deps clean compile lint test integration-image integration
+.PHONY: ci image deps clean compile lint test integration-image integration \
+	roslyn-image integration-roslyn
 
 # Build the image and install the dependencies, then run compile, lint and
 # test in parallel, as they are independent.  compile, lint and test can
@@ -50,3 +52,13 @@ integration-image:
 integration:
 	$(DOCKER) run --rm -v "$(CURDIR)":/src -w /src $(INTEGRATION_IMAGE) \
 	  sh -c "eask install-deps --dev && eask test ert test/eglot-csharp-integration-tests.el"
+
+# The integration image plus Roslyn's language server, for integration-roslyn.
+roslyn-image:
+	$(DOCKER) build --build-arg EMACS=$(EMACS) --target roslyn -t $(ROSLYN_IMAGE) .
+
+# Run test/eglot-csharp-roslyn-integration-tests.el against a real Roslyn.
+# Slow, so not part of ci; needs roslyn-image built first.
+integration-roslyn:
+	$(DOCKER) run --rm -v "$(CURDIR)":/src -w /src $(ROSLYN_IMAGE) \
+	  sh -c "eask install-deps --dev && eask test ert test/eglot-csharp-roslyn-integration-tests.el"

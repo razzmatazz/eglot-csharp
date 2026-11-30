@@ -77,6 +77,7 @@
 (require 'eglot)
 (require 'jsonrpc)
 (require 'project)
+(require 'seq)
 (require 'subr-x)
 (require 'cl-lib)
 (require 'eieio)
@@ -90,9 +91,31 @@
   :link '(url-link :tag "GitHub" "https://github.com/razzmatazz/eglot-csharp")
   :link '(url-link :tag "csharp-ls" "https://github.com/razzmatazz/csharp-language-server"))
 
-(defcustom eglot-csharp-server-program "csharp-ls"
-  "Path or name of the csharp-ls executable."
-  :type 'string
+(defcustom eglot-csharp-server 'auto
+  "Which C# language server `eglot-csharp-mode' starts.
+
+`auto' starts the first one installed, trying csharp-ls, then Roslyn,
+on the variable `exec-path' and in \"~/.dotnet/tools\".  `csharp-ls' is
+csharp-language-server; `roslyn' is Microsoft's Roslyn language server
+\(`dotnet tool install -g roslyn-language-server --prerelease').
+
+Read when a connection starts, so a project can pick its server in
+`.dir-locals.el'."
+  :type '(choice (const :tag "First one installed" auto)
+                 (const :tag "csharp-ls" csharp-ls)
+                 (const :tag "Roslyn" roslyn))
+  :safe (lambda (value) (memq value '(auto csharp-ls roslyn)))
+  :group 'eglot-csharp)
+
+(defcustom eglot-csharp-server-program nil
+  "Command that starts the server `eglot-csharp-server' picks.
+
+A program name or path, or a list of the program and its arguments.
+Nil runs that server's usual command.  With `eglot-csharp-server' set
+to `auto', a command given here is taken to be csharp-ls."
+  :type '(choice (const :tag "The server's usual command" nil)
+                 (string :tag "Program")
+                 (repeat :tag "Program and arguments" string))
   :group 'eglot-csharp)
 
 (defcustom eglot-csharp-use-metadata-uris t
@@ -180,11 +203,28 @@ csharp-ls itself defaults this setting to `false'."
 (defclass eglot-csharp--server (eglot-lsp-server) ()
   "`eglot-lsp-server' subclass identifying this package's own connections.
 
-Tags csharp-ls connections started by `eglot-csharp-mode', regardless of
-which major mode(s) the connection currently manages.  Lets
+Tags connections started by `eglot-csharp-mode', whichever server they
+run and whichever major mode(s) they currently manage.  Lets
 `eglot-csharp--find-server' distinguish \"our\" server from any other,
 unrelated LSP server that might be registered for the same project (e.g. an
 HTML/CSS language server also managing `web-mode' buffers).")
+
+(defclass eglot-csharp--csharp-ls-server (eglot-csharp--server) ()
+  "A connection to csharp-ls.")
+
+(defclass eglot-csharp--roslyn-server (eglot-csharp--server)
+  ((open-notification
+    :initform nil
+    :accessor eglot-csharp--open-notification
+    :documentation "(METHOD . PARAMS) that opens the project's solution."))
+  "A connection to Microsoft's Roslyn language server.")
+
+(defconst eglot-csharp--servers
+  '((csharp-ls eglot-csharp--csharp-ls-server "csharp-ls")
+    (roslyn eglot-csharp--roslyn-server "roslyn-language-server" "--stdio"))
+  "The servers `eglot-csharp-server' can pick, in `auto' order.
+Each entry is (NAME CLASS PROGRAM ARGS...): the connection class and the
+server's usual command.")
 
 ;;; Internal helpers
 
@@ -289,7 +329,7 @@ https://github.com/yveszoundi/eglot-java/blob/main/eglot-java.el"
 
 ;;; Server settings
 
-(cl-defmethod eglot-initialization-options ((_server eglot-csharp--server))
+(cl-defmethod eglot-initialization-options ((_server eglot-csharp--csharp-ls-server))
   "Return csharp-ls's settings, sent in the `initialize' request.
 
 csharp-ls reads them from `initializationOptions' in the same
@@ -323,6 +363,53 @@ eglot calls this in the buffer that starts the connection, so a project's
                  (list :logLevel eglot-csharp-log-level))
              ,@(when eglot-csharp-debug-mode
                  (list :debug (list :debugMode t))))))
+
+;;; Roslyn: opening the solution
+
+(defun eglot-csharp--find-files (root regexp)
+  "Return files under ROOT matching REGEXP, shallowest first.
+Skips hidden directories and `bin', `obj' and `node_modules'."
+  (sort (directory-files-recursively
+         root regexp nil
+         (lambda (dir)
+           (not (string-match-p "\\`\\(?:\\..*\\|bin\\|obj\\|node_modules\\)\\'"
+                                (file-name-nondirectory dir)))))
+        (lambda (a b)
+          (let ((da (cl-count ?/ a)) (db (cl-count ?/ b)))
+            (if (= da db) (string< a b) (< da db))))))
+
+(defun eglot-csharp--roslyn-open-notification (root)
+  "Return (METHOD . PARAMS) that has Roslyn open the solution under ROOT.
+
+Opens `eglot-csharp-solution-path-override' if set, else the
+shallowest `.sln'/`.slnx' under ROOT, else every `.csproj' under it.
+Nil if there's none of these.  Roslyn's own `--autoLoadProjects'
+handles only a single solution at ROOT; see plans/multiple-servers.md."
+  (if-let* ((solution (or eglot-csharp-solution-path-override
+                          (car (eglot-csharp--find-files root "\\.slnx?\\'")))))
+      `(:solution/open
+        (:solution ,(eglot-path-to-uri (expand-file-name solution root))))
+    (when-let* ((projects (eglot-csharp--find-files root "\\.csproj\\'")))
+      `(:project/open
+        (:projects ,(vconcat (mapcar #'eglot-path-to-uri projects)))))))
+
+(cl-defmethod eglot-initialization-options ((server eglot-csharp--roslyn-server))
+  "Work out what SERVER should open, and send no options.
+
+Done here, in the buffer that starts the connection, so a project's
+`.dir-locals.el' can set `eglot-csharp-solution-path-override'.
+`eglot-csharp--roslyn-open' sends it once the connection is up."
+  (setf (eglot-csharp--open-notification server)
+        (eglot-csharp--roslyn-open-notification
+         (project-root (eglot--project server))))
+  eglot--{})
+
+(defun eglot-csharp--roslyn-open (server)
+  "Have SERVER, if a Roslyn connection, open its project's solution.
+Run from `eglot-connect-hook'."
+  (when-let* (((cl-typep server 'eglot-csharp--roslyn-server))
+              (notification (eglot-csharp--open-notification server)))
+    (jsonrpc-notify server (car notification) (cadr notification))))
 
 ;;; Transitive navigation inside decompiled/generated buffers
 
@@ -442,15 +529,50 @@ plans/cshtml-razor-support.md for the full rationale."
               :key #'car)
   (eglot--maybe-activate-editing-mode))
 
+(defun eglot-csharp--executable (program)
+  "Return the full path of PROGRAM, or nil if it isn't installed.
+Looks on the variable `exec-path', then in \"~/.dotnet/tools\", where
+`dotnet tool install -g' puts servers and which a GUI Emacs's path
+often lacks."
+  (let ((exec-path (append exec-path
+                           (list (expand-file-name "~/.dotnet/tools/")))))
+    (executable-find program)))
+
+(defun eglot-csharp--server-command ()
+  "Return (CLASS PROGRAM ARGS...) for the server `eglot-csharp-server' picks.
+See `eglot-csharp-server' and `eglot-csharp-server-program'."
+  (let* ((name (if (and (eq eglot-csharp-server 'auto)
+                        eglot-csharp-server-program)
+                   'csharp-ls
+                 eglot-csharp-server))
+         (entry (if (eq name 'auto)
+                    (or (seq-find (lambda (e) (eglot-csharp--executable (nth 2 e)))
+                                  eglot-csharp--servers)
+                        (user-error
+                         "No C# language server found; install csharp-ls (%s) \
+or roslyn-language-server (%s)"
+                         "dotnet tool install -g csharp-ls"
+                         "dotnet tool install -g roslyn-language-server --prerelease"))
+                  (or (assq name eglot-csharp--servers)
+                      (user-error "Unknown `eglot-csharp-server': %S" name)))))
+    (cons (nth 1 entry)
+          (cond ((stringp eglot-csharp-server-program)
+                 (list eglot-csharp-server-program))
+                (eglot-csharp-server-program)
+                (t (cons (or (eglot-csharp--executable (nth 2 entry))
+                             (nth 2 entry))
+                         (nthcdr 3 entry)))))))
+
 (defun eglot-csharp--contact (&rest _)
   "Contact function for `eglot-server-programs' entries this package registers.
 
-Used by `eglot-csharp--activate' (see `eglot-csharp-mode').  Returns
-`eglot-csharp-server-program' wrapped with the `eglot-csharp--server'
-class — evaluated fresh on every connection attempt (per eglot's contract
-for function-valued CONTACTs, see `eglot--guess-contact') rather than a
-literal list snapshotted once at `add-to-list' time, so that customizing
-`eglot-csharp-server-program' at runtime is respected.
+Used by `eglot-csharp--activate' (see `eglot-csharp-mode').  Returns the
+command for the server `eglot-csharp-server' picks, with its connection
+class (see `eglot-csharp--server-command') — evaluated fresh on every
+connection attempt (per eglot's contract for function-valued CONTACTs, see
+`eglot--guess-contact') rather than a literal list snapshotted once at
+`add-to-list' time, so that customizing `eglot-csharp-server' and
+`eglot-csharp-server-program' at runtime, or per project, is respected.
 
 Must return `(CLASS . PROGRAM-LIST)'-shaped data as a *function result*
 here, not as the literal `eglot-server-programs' entry itself: eglot only
@@ -458,13 +580,13 @@ strips a leading class symbol from the value returned after funcalling a
 function-valued CONTACT (see the `class' binding in
 `eglot--guess-contact'), not from a literal list that merely *contains* a
 function among its elements."
-  (list 'eglot-csharp--server eglot-csharp-server-program))
+  (eglot-csharp--server-command))
 
 (defun eglot-csharp--setup ()
-  "Install what every csharp-ls connection needs, once.
+  "Install what this package's connections need, once.
 
 Done when `eglot-csharp-mode' is first enabled rather than at load time;
-both forms are no-ops when what they add is already there.
+each form is a no-op when what it adds is already there.
 
 The `csharp:/' handler is global, not tied to a buffer's minor mode,
 because eglot may resolve `csharp:/' URIs at any time while csharp-ls
@@ -472,7 +594,8 @@ runs.  Those URIs come only from a server this mode started, so the
 handler is always in place before the first one arrives."
   (advice-add 'eglot-path-to-uri :around #'eglot-csharp--path-to-uri)
   (add-to-list 'file-name-handler-alist
-               (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler)))
+               (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler))
+  (add-hook 'eglot-connect-hook #'eglot-csharp--roslyn-open))
 
 (defun eglot-csharp--activate ()
   "Set up csharp-ls and start eglot for the current buffer."
