@@ -1,12 +1,60 @@
 # Design
 
 This document describes the internal mechanisms `eglot-csharp` uses to
-integrate `csharp-ls`'s decompiled/generated document support
-(`csharp:/` URIs) into eglot. It's aimed at contributors; end users should
-read [README.md](README.md).
+run a C# language server under eglot: picking the server, sending its
+settings, opening Roslyn's solution, sharing one connection between `.cs` and
+`.cshtml` buffers, and integrating `csharp-ls`'s decompiled/generated document
+support (`csharp:/` URIs). It's aimed at contributors; end users should read
+[README.md](README.md).
+
+Two servers are supported: `csharp-ls` and Microsoft's Roslyn language server
+(see [plans/multiple-servers.md](plans/multiple-servers.md)). The `csharp:/`
+mechanisms (1, 4 and 5 below) only ever see `csharp-ls` URIs; Roslyn returns
+plain `file://` paths for decompiled sources.
+
+Nothing happens when the package is loaded. `eglot-csharp--setup` installs the
+global pieces (the `csharp:/` handler, the `eglot-path-to-uri` advice and the
+`eglot-connect-hook` entry) the first time `eglot-csharp-mode` is enabled; see
+[plans/inert-on-load.md](plans/inert-on-load.md).
 
 For the historical investigation that led to the transitive-navigation
 mechanism below, see [plans/transitive-metadata-navigation.md](plans/transitive-metadata-navigation.md).
+
+## Choosing the server
+
+`eglot-csharp--activate` registers the buffer's major mode in
+`eglot-server-programs` with `eglot-csharp--contact` as its contact function.
+eglot calls that function on every connection attempt, so changes to
+`eglot-csharp-server` and `eglot-csharp-server-program`, including dir-local
+ones, apply to the next connection. It returns `(CLASS PROGRAM ARGS...)` from
+`eglot-csharp--server-command`, which looks the choice up in
+`eglot-csharp--servers`; `auto` takes the first server whose program is found
+on `exec-path` or in `~/.dotnet/tools`. eglot strips the leading class only
+from a contact function's result, not from a literal entry that contains a
+function, so the class has to come back from the function.
+
+Each connection is an instance of `eglot-csharp--csharp-ls-server` or
+`eglot-csharp--roslyn-server`, both subclasses of `eglot-csharp--server`.
+Server-specific behaviour hangs off the subclass; the base class lets
+`eglot-csharp--find-server` tell this package's connection apart from any
+other server eglot runs for the same project.
+
+## `.cshtml` buffers share the project's connection
+
+eglot fixes a connection's managed major modes when it starts, so a project's
+first `.cshtml` buffer, opened after its `.cs` buffers started a server (or the
+other way round), would get a second server process, and edits would go to
+only one of them. `eglot-csharp--activate` instead finds the project's running
+`eglot-csharp--server` and, through `eglot-csharp--adopt-into`, adds the
+buffer's major mode with its language ID (`"razor"` for
+`eglot-csharp-cshtml-mode`, `"csharp"` otherwise) to the connection's
+`eglot--languages` and turns on `eglot--managed-mode`. Only when no such
+connection exists does it call `eglot-ensure`. See
+[plans/cshtml-razor-support.md](plans/cshtml-razor-support.md).
+
+Turning `eglot-csharp-mode` off sends `didClose` for the buffer and turns off
+`eglot--managed-mode`, leaving the server running for the project's other
+buffers.
 
 ## Background: `csharp:/` metadata URIs
 
@@ -52,9 +100,11 @@ the same mechanism [eglot-java](https://github.com/yveszoundi/eglot-java)
 uses for `jdt://` URIs.
 
 `eglot-csharp` registers `eglot-csharp--metadata-uri-handler` for any
-filename matching `\`csharp:/` in `file-name-handler-alist`, at load time
-(not tied to the minor mode, since eglot may resolve `csharp:/` URIs from
-any buffer at any time):
+filename matching `\`csharp:/` in `file-name-handler-alist`, from
+`eglot-csharp--setup` when `eglot-csharp-mode` is first enabled. It stays
+global rather than tied to the minor mode, since eglot may resolve `csharp:/`
+URIs from any buffer at any time; they only come from a server the mode
+started, so the handler is always in place first:
 
 ```elisp
 (add-to-list 'file-name-handler-alist
@@ -96,10 +146,16 @@ recursively while parsing the `csharp:/` URI itself.
 
 ## Mechanism 2: server settings
 
-An `eglot-initialization-options` method on `eglot-csharp--server` sends the
-`eglot-csharp-*` options to csharp-ls as `(:csharp (...))` in `initialize`'s
-`initializationOptions`, which csharp-ls reads from 0.29.0 on. eglot calls it in
-the buffer that starts the connection, so dir-local values of the options apply.
+An `eglot-initialization-options` method on `eglot-csharp--csharp-ls-server`
+sends the `eglot-csharp-*` options to csharp-ls as `(:csharp (...))` in
+`initialize`'s `initializationOptions`, which csharp-ls reads from 0.29.0 on.
+eglot calls it in the buffer that starts the connection, so dir-local values of
+the options apply.
+
+Roslyn's method sends an empty object, which leaves Roslyn's own project
+auto-loading off (see Mechanism 3). Roslyn asks for its settings through
+`workspace/configuration`; eglot answers from `eglot-workspace-configuration`,
+or `null`, and Roslyn's defaults apply.
 
 Up to 0.2.x the package instead installed its own function as the global
 default of `eglot-workspace-configuration`: it had to be global, because eglot
@@ -110,7 +166,32 @@ and a project's `.dir-locals.el` replaced it wholesale. The method touches no
 global state; csharp-ls still pulls the user's `csharp` section after
 `initialize`, and its keys win.
 
-## Mechanism 3: transitive navigation via the `.metadata-uri` sidecar
+## Mechanism 3: opening Roslyn's solution
+
+Roslyn loads nothing until told to. Its `--autoLoadProjects` only handles a
+single `.sln`/`.slnx` at the workspace root; its fallback that collects
+`*.csproj` files reports success but loads nothing in the build tested (see
+the spike results in [plans/multiple-servers.md](plans/multiple-servers.md)).
+So the package opens the solution itself:
+
+1. Roslyn's `eglot-initialization-options` method, which eglot calls in the
+   buffer starting the connection, works out what to open with
+   `eglot-csharp--roslyn-open-notification` and stores it in the connection's
+   `open-notification` slot: `solution/open` for
+   `eglot-csharp-solution-path-override` if set, else for the shallowest
+   `.sln`/`.slnx` under the project root, else `project/open` with every
+   `.csproj` under it. The search skips hidden directories, `bin`, `obj` and
+   `node_modules`. Working it out there lets a project's `.dir-locals.el` set
+   the override.
+2. `eglot-csharp--roslyn-open`, on `eglot-connect-hook`, sends that
+   notification once the connection is up.
+
+Roslyn doesn't recover from a project that wasn't restored before it opened:
+it restores, then waits for a file-change event for
+`obj/project.assets.json` that eglot never sends. The README tells users to
+restore first.
+
+## Mechanism 4: transitive navigation via the `.metadata-uri` sidecar
 
 Mechanism 1 gets the *first* navigation into a decompiled/generated symbol
 working: `xref-find-definitions` on, say, `Console.WriteLine` opens a
@@ -153,7 +234,8 @@ goes through, `eglot-csharp` instead:
 
 2. Installs `eglot-csharp--path-to-uri` as `:around` advice on
    `eglot-path-to-uri`, from `eglot-csharp--setup` when `eglot-csharp-mode`
-   is first enabled (it only matters once csharp-ls is running):
+   is first enabled (it only matters once csharp-ls is running; for any path
+   without a sidecar, Roslyn's included, it defers to eglot):
 
    ```elisp
    (defun eglot-csharp--path-to-uri (orig-fun path &rest args)
@@ -176,7 +258,7 @@ harmless no-ops server-side: `csharp-language-server`'s
 it typed as `DecompiledDocument`/`GeneratedDocument` rather than
 `UserDocument`, take a no-op branch.
 
-## Mechanism 4: read-only metadata buffers
+## Mechanism 5: read-only metadata buffers
 
 `eglot-csharp--maybe-mark-metadata-buffer-read-only`, run from
 `eglot-csharp--activate`, marks a buffer read-only whenever
@@ -190,6 +272,9 @@ server still thinks it's serving (the server, not the client, owns the
 
 | Piece | Purpose |
 |---|---|
+| `eglot-csharp--contact` and the server subclasses | Start the server `eglot-csharp-server` picks, re-read on every connection |
+| Adoption into the running connection | Keep `.cs` and `.cshtml` buffers of one project on one server |
+| `solution/open` / `project/open` from `eglot-connect-hook` | Have Roslyn load the project's solution |
 | `file-name-handler-alist` entry for `\`csharp:/` | Get the *first* `find-file` on a metadata URI to open a real, cached file |
 | `<cache-file>.metadata-uri` sidecar | Remember which `csharp:/...` URI a cache file was fetched from |
 | `:around` advice on `eglot-path-to-uri` | Make *every* later LSP request for that buffer re-address it by the original URI, however many times eglot recomputes it |
