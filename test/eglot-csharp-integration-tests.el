@@ -30,16 +30,15 @@
 (require 'ert)
 (require 'eglot)
 (require 'xref)
+;; Loaded up front so `csharp-mode-hook' is special wherever
+;; `eglot-csharp-itest--with-fixture' binds it.
+(require 'csharp-mode)
 (require 'eglot-csharp)
 
 (defconst eglot-csharp-itest--fixture
   (expand-file-name "fixtures/hello/"
                     (file-name-directory (or load-file-name buffer-file-name)))
   "The fixture solution, copied for each test.")
-
-;; Bound with `let' below, before `csharp-mode' is loaded.
-(defvar csharp-mode-hook)
-(defvar eglot-csharp-cshtml-mode-hook)
 
 (defvar eglot-csharp-itest--connect-timeout 15
   "Seconds to wait for eglot to connect to csharp-ls.")
