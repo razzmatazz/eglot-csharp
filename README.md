@@ -191,8 +191,7 @@ make ci        # build the image, install deps, then compile, lint and test in p
 make compile   # byte-compile with -Wall (eask compile --strict)
 make lint      # checkdoc + package-lint (eask lint checkdoc / eask lint package)
 make test      # run the ERT suite in test/eglot-csharp-tests.el
-make integration-image integration  # run the tests against a real csharp-ls
-make roslyn-image integration-roslyn  # ... and against a real Roslyn
+make roslyn-image integration  # run the tests against real csharp-ls and Roslyn
 ```
 
 `make ci` builds a local `eglot-csharp-test:emacs-$EMACS` image (see

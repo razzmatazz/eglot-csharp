@@ -37,7 +37,7 @@ RUN curl -fsSL https://raw.githubusercontent.com/emacs-eask/cli/master/webinstal
 # For test/eglot-csharp-integration-tests.el: the .NET SDK and a pinned
 # csharp-ls.  Ubuntu 26.04 packages only SDK 10, and csharp-ls 0.29.0 needs
 # SDK 11.  Bump CSHARP_LS on purpose, not by accident.
-FROM test AS integration
+FROM test AS csharp-ls
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libicu78 && \
@@ -58,9 +58,10 @@ RUN dotnet tool install --global csharp-ls --version "$CSHARP_LS"
 COPY test/fixtures /tmp/fixtures
 RUN dotnet restore /tmp/fixtures/hello/Hello.sln && rm -rf /tmp/fixtures
 
-# The integration image plus Microsoft's Roslyn language server, for
-# plans/multiple-servers.md.  Only prerelease builds are published.
-FROM integration AS roslyn
+# The csharp-ls image plus Microsoft's Roslyn language server, for
+# test/eglot-csharp-roslyn-integration-tests.el; it can run both servers'
+# tests.  Only prerelease builds are published.
+FROM csharp-ls AS roslyn
 
 ARG ROSLYN_LS=5.12.0-1.26426.8
 RUN dotnet tool install --global roslyn-language-server --version "$ROSLYN_LS"
