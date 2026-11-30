@@ -1,6 +1,7 @@
 # The Emacs release to run, e.g. 30.2 or 31.1, see the Dockerfile.
 EMACS ?= 31.1
 IMAGE := eglot-csharp-test:emacs-$(EMACS)
+INTEGRATION_IMAGE := eglot-csharp-integration:emacs-$(EMACS)
 
 DOCKER := $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null)
 ifeq ($(DOCKER),)
@@ -9,7 +10,7 @@ endif
 
 RUN = $(DOCKER) run --rm -v "$(CURDIR)":/src -w /src $(IMAGE)
 
-.PHONY: ci image deps clean compile lint test
+.PHONY: ci image deps clean compile lint test integration-image integration
 
 # Build the image and install the dependencies, then run compile, lint and
 # test in parallel, as they are independent.  compile, lint and test can
@@ -20,7 +21,7 @@ ci: clean
 	$(MAKE) -j3 compile lint test
 
 image:
-	$(DOCKER) build --build-arg EMACS=$(EMACS) -t $(IMAGE) .
+	$(DOCKER) build --build-arg EMACS=$(EMACS) --target test -t $(IMAGE) .
 
 deps:
 	$(RUN) eask install-deps --dev
@@ -39,3 +40,13 @@ lint:
 
 test:
 	$(RUN) eask test ert test/eglot-csharp-tests.el
+
+# The image above plus the .NET SDK and csharp-ls, for integration.
+integration-image:
+	$(DOCKER) build --build-arg EMACS=$(EMACS) --target integration -t $(INTEGRATION_IMAGE) .
+
+# Run test/eglot-csharp-integration-tests.el against a real csharp-ls.  Slow,
+# so not part of ci; needs integration-image built first.
+integration:
+	$(DOCKER) run --rm -v "$(CURDIR)":/src -w /src $(INTEGRATION_IMAGE) \
+	  sh -c "eask install-deps --dev && eask test ert test/eglot-csharp-integration-tests.el"
