@@ -13,14 +13,8 @@ needs the .NET 11 SDK to run; your projects can still target older .NET versions
 
 ## AI Assistance
 
-This project has been developed with substantial help from LLMs, including the following models:
-
-- `anthropic/claude-sonnet-4-6`
-- `anthropic/claude-sonnet-5`
-- `anthropic/claude-opus-5-5`
-
-Source files carry an `Assisted-by:` header line per the
-[Linux kernel coding-assistants convention](https://docs.kernel.org/process/coding-assistants.html#attribution).
+Written with help from `claude-sonnet-4-6`, `claude-sonnet-5` and `claude-opus-5-5`;
+each source file names its models in an `Assisted-by:` line.
 
 ## Features
 
