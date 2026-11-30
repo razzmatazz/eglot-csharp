@@ -8,7 +8,8 @@ Currently built around [csharp-language-server](https://github.com/razzmatazz/cs
 [roslyn-lsp](https://github.com/dotnet/vscode-csharp)) in the future.
 
 Requires Emacs 30.1+ and csharp-ls 0.29.0+, which reads the settings below from
-`initializationOptions`; older csharp-ls versions ignore them.
+`initializationOptions`; older csharp-ls versions ignore them. csharp-ls 0.29.0
+needs the .NET 11 SDK to run; your projects can still target older .NET versions.
 
 ## AI Assistance
 
