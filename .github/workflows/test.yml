@@ -28,6 +28,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          target: test
           build-args: EMACS=${{ matrix.emacs }}
           tags: eglot-csharp-test:emacs-${{ matrix.emacs }}
           load: true
@@ -51,3 +52,21 @@ jobs:
 
       - name: Run ERT tests
         run: make test
+
+      # The image adds the .NET SDK and csharp-ls to the one above, reusing
+      # its cached layers.
+      - name: Build integration image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: integration
+          build-args: EMACS=${{ matrix.emacs }}
+          tags: eglot-csharp-integration:emacs-${{ matrix.emacs }}
+          load: true
+          cache-from: |
+            type=gha,scope=emacs-${{ matrix.emacs }}
+            type=gha,scope=integration-${{ matrix.emacs }}
+          cache-to: type=gha,mode=max,scope=integration-${{ matrix.emacs }}
+
+      - name: Run integration tests
+        run: make integration
