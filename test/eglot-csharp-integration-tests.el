@@ -12,7 +12,8 @@
 ;;     solution path and analyzers when sent only through
 ;;     `eglot-workspace-configuration';
 ;;   - go to definition reaches decompiled sources, and goes on from
-;;     inside them (the `csharp:/' handler and `eglot-path-to-uri' advice);
+;;     inside them (the `csharp:/' handler and `eglot-path-to-uri' advice),
+;;     and opening them leaves the project's own code bound as before;
 ;;   - a `.cshtml' buffer shares the `.cs' buffers' connection and
 ;;     navigates into C#.
 ;;
@@ -195,6 +196,25 @@ settings could move there from `initializationOptions'."
           (should (string-suffix-p "TextWriter.cs" buffer-file-name))
           (should buffer-read-only)
           (should (looking-at-p "TextWriter")))))))
+
+(ert-deftest eglot-csharp-itest-decompiled-source-stays-out-of-project ()
+  "Opening decompiled source doesn't make it part of the project.
+Without the `eglot-path-to-uri' advice, csharp-ls adds the cache file,
+which sits under the project root, to the project as source, and the
+project's own code then binds to that copy."
+  (eglot-csharp-itest--with-fixture dir
+    (eglot-csharp-itest--visit dir "Program.cs")
+    (let ((program (current-buffer)))
+      (eglot-csharp-itest--find-definition "Console")
+      (with-current-buffer program
+        (goto-char (point-min))
+        (search-forward "Console")
+        (backward-char 2)
+        (let ((locations (jsonrpc-request (eglot-current-server)
+                                          :textDocument/definition
+                                          (eglot--TextDocumentPositionParams))))
+          (should (string-prefix-p "csharp:/"
+                                   (plist-get (aref locations 0) :uri))))))))
 
 (ert-deftest eglot-csharp-itest-cshtml-shares-connection ()
   "A `.cshtml' buffer joins the `.cs' buffers' server and navigates from it."
