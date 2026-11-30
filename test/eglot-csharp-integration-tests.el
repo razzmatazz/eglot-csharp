@@ -233,5 +233,31 @@ project's own code then binds to that copy."
                        (expand-file-name "Pages/Index.cshtml.cs" dir)))
         (should (looking-at-p "Greeting"))))))
 
+(ert-deftest eglot-csharp-itest-disable-detaches-only-this-buffer ()
+  "Disabling the mode in one buffer leaves the server and other buffers alone."
+  (eglot-csharp-itest--with-fixture dir
+    (let (closed)
+      (eglot-csharp-itest--visit dir "Program.cs")
+      (let ((server (eglot-current-server))
+            (program (current-buffer))
+            (uri (plist-get (eglot--TextDocumentIdentifier) :uri)))
+        (eglot-csharp-itest--visit dir "Pages/Index.cshtml.cs")
+        (let ((other (current-buffer))
+              (record (lambda (_conn method &optional params)
+                        (when (eq method :textDocument/didClose)
+                          (push (plist-get (plist-get params :textDocument) :uri)
+                                closed)))))
+          (advice-add 'jsonrpc-notify :before record)
+          (unwind-protect
+              (with-current-buffer program
+                (eglot-csharp-mode -1))
+            (advice-remove 'jsonrpc-notify record))
+          (should (equal closed (list uri)))
+          (with-current-buffer program
+            (should-not (eglot-managed-p)))
+          (with-current-buffer other
+            (should (eq (eglot-current-server) server)))
+          (should (jsonrpc-running-p server)))))))
+
 (provide 'eglot-csharp-integration-tests)
 ;;; eglot-csharp-integration-tests.el ends here

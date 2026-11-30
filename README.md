@@ -115,6 +115,10 @@ Or activate manually in any `.cs` buffer:
 M-x eglot-csharp-mode
 ```
 
+Disabling the mode in a buffer detaches only that buffer; the project's server keeps
+running for the others. `M-x eglot-shutdown` stops it, and with `eglot-autoshutdown`
+set, disabling the mode in the last buffer stops it too.
+
 ### `.cshtml` (Razor) support
 
 `eglot-csharp-cshtml-mode` is a thin wrapper around [`web-mode`](https://web-mode.org/)

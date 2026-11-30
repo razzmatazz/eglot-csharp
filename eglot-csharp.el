@@ -499,9 +499,16 @@ handler is always in place before the first one arrives."
     (eglot-ensure)))
 
 (defun eglot-csharp--deactivate ()
-  "Shut down the eglot session for the current buffer."
-  (ignore-errors
-    (call-interactively #'eglot-shutdown)))
+  "Stop eglot managing the current buffer, leaving the server running.
+
+Other buffers sharing the server stay managed.  `eglot-shutdown' stops
+the server; with `eglot-autoshutdown', eglot stops it when its last
+buffer is detached."
+  (when eglot--managed-mode
+    ;; Turning off `eglot--managed-mode' doesn't send didClose, without
+    ;; which csharp-ls would keep the buffer's last content it got.
+    (eglot--signal-textDocument/didClose)
+    (eglot--managed-mode-off)))
 
 (provide 'eglot-csharp)
 ;;; eglot-csharp.el ends here
