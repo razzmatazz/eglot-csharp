@@ -31,18 +31,8 @@
 
 ;; C# extension for the eglot LSP client.  It starts csharp-ls
 ;; (https://github.com/razzmatazz/csharp-language-server) or Microsoft's
-;; Roslyn language server, whichever `eglot-csharp-server' picks.
-;;
-;; Key features:
-;;
-;;   - Picks and starts the server for csharp-mode / csharp-ts-mode
-;;   - Has Roslyn open the project's solution, or its projects
-;;   - With csharp-ls:
-;;     - `.cshtml' (Razor) files, via `eglot-csharp-cshtml-mode', sharing
-;;       the `.cs' buffers' connection (`.cshtml' files need an
-;;       `auto-mode-alist' entry to use it; see the README)
-;;     - Go to definition and friends into decompiled BCL/NuGet sources,
-;;       by handling csharp-ls's `csharp:/' URIs, and on from there
+;; Roslyn language server, whichever `eglot-csharp-server' picks.  See the
+;; README for its features.
 ;;
 ;; Server settings go in `eglot-workspace-configuration', e.g.
 ;; `(:csharp (:analyzersEnabled t))' for csharp-ls.
@@ -84,7 +74,8 @@
   :prefix "eglot-csharp-"
   :group 'eglot
   :link '(url-link :tag "GitHub" "https://github.com/razzmatazz/eglot-csharp")
-  :link '(url-link :tag "csharp-ls" "https://github.com/razzmatazz/csharp-language-server"))
+  :link '(url-link :tag "csharp-ls" "https://github.com/razzmatazz/csharp-language-server")
+  :link '(url-link :tag "Roslyn" "https://github.com/dotnet/roslyn"))
 
 (defcustom eglot-csharp-server 'auto
   "Which C# language server `eglot-csharp-mode' starts.
