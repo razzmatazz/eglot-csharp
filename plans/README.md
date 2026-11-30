@@ -7,7 +7,7 @@ Status: 📝 proposed · 🚧 in progress · ✅ done · ❌ dropped
 
 | Status | Plan | Notes |
 |:---:|---|---|
-| 📝 | [csharp-ls-integration-test.md](csharp-ls-integration-test.md) | Do first; guards the handler and advice changes in the next two. |
+| 🚧 | [csharp-ls-integration-test.md](csharp-ls-integration-test.md) | Do first; guards the handler and advice changes in the next two. |
 | 📝 | [inert-on-load.md](inert-on-load.md) | After the integration test. Supersedes the `.cshtml` opt-out and its autoload from cshtml-razor-support. |
 | 📝 | [simplify-eglot-csharp.md](simplify-eglot-csharp.md) | After inert-on-load; touches the same code. |
 | ✅ | [cshtml-razor-support.md](cshtml-razor-support.md) | Shared-connection adoption and cross-file navigation not yet manually verified. |

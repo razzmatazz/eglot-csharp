@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 * **Breaking:** require csharp-ls 0.29.0+; settings go in `initializationOptions`, leaving `eglot-workspace-configuration` to you.
 * csharp-ls 0.29.0 needs the .NET 11 SDK installed.
 * Test on Emacs 30.2 and 31.1 in CI.
+* Test against csharp-ls 0.29.0 in CI, including navigation into decompiled sources and from `.cshtml` files.
 * Fix `LICENSE` to hold the GPL v3 text the headers state.
 
 ## [0.2.1] - 2026-10-20

@@ -180,6 +180,7 @@ make ci        # build the image, install deps, then compile, lint and test in p
 make compile   # byte-compile with -Wall (eask compile --strict)
 make lint      # checkdoc + package-lint (eask lint checkdoc / eask lint package)
 make test      # run the ERT suite in test/eglot-csharp-tests.el
+make integration-image integration  # run the tests against a real csharp-ls
 ```
 
 `make ci` builds a local `eglot-csharp-test:emacs-$EMACS` image (see
@@ -204,6 +205,10 @@ logic (the `eglot-server-programs`/contact-function resolution,
 the `initializationOptions` plist and its JSON encoding,
 language-ID mapping). It doesn't start a real `csharp-ls`; tests that need
 an `eglot-csharp--server` instance get one backed by a throwaway pipe process.
+
+`test/eglot-csharp-integration-tests.el` runs against a real csharp-ls
+(see its Commentary for what it covers). It needs an image with the .NET
+SDK, so it isn't part of `make ci`; CI runs it too.
 
 See also [CONTRIBUTING.md](CONTRIBUTING.md).
 
