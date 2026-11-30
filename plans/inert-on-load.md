@@ -50,8 +50,11 @@ from `recentf`) doesn't go through the handler, since it's a plain
 - README: show the `auto-mode-alist` line and note it needs `web-mode`.
 
 This partly reverts `8c96b55` (autoloaded `.cshtml`), which hasn't been
-released. `eglot-csharp-enable-cshtml` itself shipped in 0.2.0, so
-removing it is a breaking change.
+released. In 0.2.0 and 0.2.1 the `.cshtml` entry was added at load, not
+on install, and `eglot-csharp-cshtml-mode` wasn't autoloaded.
+`eglot-csharp-enable-cshtml` itself shipped in 0.2.0, so removing it is a
+breaking change. A user who still sets it just sets an unused variable,
+which is harmless.
 
 Decision: remove `eglot-csharp-enable-cshtml` altogether (see the options
 rule in [simplify-eglot-csharp.md](simplify-eglot-csharp.md)). README
@@ -68,26 +71,57 @@ enable and disable the feature; disabling it in one buffer shouldn't stop
 it everywhere.
 
 Instead, turn off eglot management in the current buffer only and leave
-the server running. eglot stops the server itself when its last managed
-buffer is killed, if `eglot-autoshutdown` is set; `M-x eglot-shutdown`
-stops it on demand. Check what eglot 1.16+ offers for this and prefer a
-public API over `eglot--managed-mode-off`.
+the server running:
+
+```elisp
+(when eglot--managed-mode
+  (eglot--signal-textDocument/didClose)
+  (eglot--managed-mode-off))
+```
+
+- **Send `didClose` first.** Turning off `eglot--managed-mode` doesn't send
+  it; eglot only sends it from `kill-buffer-hook` and `before-revert-hook`.
+  Without it, csharp-ls keeps the document open with the last content it
+  got, and the buffer's later edits never reach it.
+- **No public API.** eglot (checked 1.24) has no public way to detach one
+  buffer, so use the internals above. This file already relies on
+  `eglot--languages`, `eglot--servers-by-project` and
+  `eglot--maybe-activate-editing-mode`.
+- **Autoshutdown.** With `eglot-autoshutdown` set, eglot stops the server
+  as soon as no buffer is managed, so disabling the mode in the last
+  buffer still stops it. `M-x eglot-shutdown` stops it on demand.
+- **Re-attachment.** A revert or major-mode change runs
+  `eglot--maybe-activate-editing-mode` from `after-change-major-mode-hook`,
+  which re-attaches the buffer to a running server for its mode whatever
+  `eglot-csharp-mode` says. Accept this; it's eglot's normal behaviour.
+- **Pending `eglot-ensure`.** If the server hasn't started yet,
+  `eglot-ensure`'s deferred connect is a local closure on
+  `post-command-hook` that can't be removed. Disabling in the same command
+  is rare enough to ignore.
 
 ## Steps
 
 1. Move the handler registration into `eglot-csharp--setup`; update its
-   docstring and the comment above the old form.
+   docstring, the comment above the old form, and the "see the
+   installation form below" reference in
+   `eglot-csharp--metadata-uri-handler`'s docstring.
 2. Remove `eglot-csharp-enable-cshtml` as above; update the
    `eglot-csharp-cshtml-mode` docstring.
 3. Update tests: the handler is absent after `require` and present after
    enabling the mode; no `.cshtml` entry in `auto-mode-alist` after
    `require`.
-4. Change `eglot-csharp--deactivate` as in step 3 of the design. Test:
-   two buffers on one server (pipe-backed, as in the existing tests);
-   disabling the mode in one leaves the other managed and the server
-   alive.
+4. Change `eglot-csharp--deactivate` as in step 3 of the design. Test it
+   in the integration suite (see
+   [csharp-ls-integration-test.md](csharp-ls-integration-test.md)): two
+   buffers on one server; disabling the mode in one leaves the other
+   managed and the server alive, and `didClose` is sent for the first.
+   The integration suite must pass before and after steps 1–4.
 5. README: options table default, `.cshtml` section, features list; say
-   that `M-x eglot-shutdown` stops the server.
+   that `M-x eglot-shutdown` stops the server, and that with
+   `eglot-autoshutdown` disabling the mode in the last buffer stops it.
+   Commentary in `eglot-csharp.el`: drop the `.cshtml` registration claim
+   (lines 38–41) and fix Usage, which says `(require 'eglot-csharp)` alone
+   activates the mode "via the mode hook" though nothing adds that hook.
 6. CHANGELOG (Unreleased), one line each:
    - "**Breaking:** `.cshtml` files are no longer claimed automatically;
      see README to opt in."
@@ -103,4 +137,4 @@ public API over `eglot--managed-mode-off`.
   `eglot-csharp-cshtml-mode`, and go-to-definition into a BCL type still
   opens decompiled source.
 - With two project buffers open, disabling the mode in one leaves the
-  other working.
+  other working, and the events buffer shows `didClose` for the first.
