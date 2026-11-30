@@ -109,39 +109,20 @@ This is a breaking change: the five pass-throughs shipped in 0.2.0.
 7. Commentary in `eglot-csharp.el`: drop mentions of removed options
    (with code item 6).
 8. `make ci`, then both integration suites (csharp-ls and Roslyn).
-9. CHANGELOG (Unreleased): fold into the existing 0.29.0 breaking line,
-   which now says settings go in `initializationOptions` and would
-   contradict the change, e.g. "**Breaking:** require csharp-ls 0.29.0+;
-   removed the csharp-ls setting options, set them in
-   `eglot-workspace-configuration` instead."
+9. CHANGELOG (Unreleased): a new breaking entry for the removed options.
 
-## To discuss when implementing
+## Decisions
 
-Suggestions from checking this plan against the code; settle each before
-or during the work.
+Settled before implementing:
 
-- **Solution path option.** Keeping `eglot-csharp-solution-path-override`
-  is the proposal above. The alternative is to drop it and have Roslyn
-  read `:csharp :solutionPathOverride` from `eglot-workspace-configuration`,
-  which is fewer options but a csharp-ls-named key steering Roslyn.
-- **Cache location.** The integration test plan found that a cache
-  outside the project root would stop a leaked `file://` URI from
-  pulling decompiled files into the project. Keep
-  `.cache/eglot-csharp/metadata` under the root, or move it out (e.g.
-  under `user-emacs-directory`, keyed by project)? Moving it is a
-  separate CHANGELOG line.
-- **`debugMode` sent late.** The integration tests need it for
-  `$/csharp/debugInfo`. If csharp-ls ignores it from workspace
-  configuration, either keep it in `initializationOptions` for tests
-  only (e.g. a test-bound internal variable), or read the configuration
-  some other way.
-- **`razorSupport` sent late.** Add an integration case that turns it off
-  through `eglot-workspace-configuration`, to replace the caveat's guess
-  with a finding, or leave it until someone asks.
-- **Docstring rationale.** Which of the cut docstring text is worth
-  moving to `DESIGN.md`, and which is already there or can go.
-- **CHANGELOG wording.** One folded breaking line, or a separate line for
-  the removed options.
+- **Solution path option:** keep `eglot-csharp-solution-path-override`.
+- **Cache location:** leave it under the project root.
+- **`debugMode` sent late:** works; the integration tests send it
+  through `eglot-workspace-configuration`.
+- **`razorSupport` sent late:** leave untested until someone asks.
+- **Docstring rationale:** decided per docstring while cutting.
+- **CHANGELOG:** a separate entry for the removed options; the 0.29.0
+  line stays as it is.
 
 ## Out of scope
 

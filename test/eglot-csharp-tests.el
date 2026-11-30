@@ -12,7 +12,7 @@
 ;; These are deliberately limited to pure, in-process logic that needs no
 ;; running `csharp-ls' (or even a live eglot connection) — the
 ;; `eglot-server-programs' / `eglot--guess-contact' resolution logic and the
-;; initialization options builder.  This suite is a starting
+;; initialization options.  This suite is a starting
 ;; scaffold, not full coverage; see the "TODO" comments below for the
 ;; obvious next things to add once there's a strategy for exercising a real
 ;; (or stubbed) `eglot-csharp--server' connection in CI.
@@ -151,44 +151,34 @@ Regression test: it used to install its own function as the global
 default, discarding a user's plist."
   (should (null (default-value 'eglot-workspace-configuration))))
 
-(ert-deftest eglot-csharp-test-initialization-options-encode-false ()
-  "Disabled boolean settings serialize as JSON false via jsonrpc.
-
-Regression test: these used to be sent as `:false', which
-`jsonrpc--json-encode' (`json-serialize' with `:false-object :json-false')
-rejects with `wrong-type-argument', so the whole `:csharp' section never
-reached csharp-ls.  See CONTRIBUTING.md."
+(ert-deftest eglot-csharp-test-initialization-options ()
+  "csharp-ls gets the settings the package needs, plus the solution path if set.
+They must encode through jsonrpc; see CONTRIBUTING.md."
   (eglot-csharp-test--with-server server
-    (let ((eglot-csharp-use-metadata-uris nil)
-          (eglot-csharp-razor-support nil)
-          (eglot-csharp-analyzers-enabled nil)
-          (eglot-csharp-apply-formatting-options nil))
-      (should (equal (jsonrpc--json-encode
-                      (eglot-initialization-options server))
-                     (concat "{\"csharp\":{\"useMetadataUris\":false,"
-                             "\"razorSupport\":false,"
-                             "\"analyzersEnabled\":false,"
-                             "\"applyFormattingOptions\":false}}"))))))
+    (let ((eglot-csharp-solution-path-override nil))
+      (should (equal (jsonrpc--json-encode (eglot-initialization-options server))
+                     "{\"csharp\":{\"useMetadataUris\":true,\"razorSupport\":true}}")))
+    (let ((eglot-csharp-solution-path-override "/src/Foo.sln"))
+      (should (equal (plist-get (plist-get (eglot-initialization-options server)
+                                           :csharp)
+                                :solutionPathOverride)
+                     "/src/Foo.sln")))))
 
-(ert-deftest eglot-csharp-test-initialization-options-optional-settings ()
-  "String settings are omitted when nil and included when set."
-  (eglot-csharp-test--with-server server
-    (let ((eglot-csharp-locale nil)
-          (eglot-csharp-solution-path-override nil)
-          (eglot-csharp-log-level nil))
-      (let ((section (plist-get (eglot-initialization-options server)
-                                :csharp)))
-        (should-not (plist-member section :locale))
-        (should-not (plist-member section :solutionPathOverride))
-        (should-not (plist-member section :logLevel))))
-    (let ((eglot-csharp-locale "en-US")
-          (eglot-csharp-solution-path-override "/src/Foo.sln")
-          (eglot-csharp-log-level "debug"))
-      (let ((section (plist-get (eglot-initialization-options server)
-                                :csharp)))
-        (should (equal (plist-get section :locale) "en-US"))
-        (should (equal (plist-get section :solutionPathOverride) "/src/Foo.sln"))
-        (should (equal (plist-get section :logLevel) "debug"))))))
+(ert-deftest eglot-csharp-test-server-programs-entry ()
+  "Every mode is registered with its language ID and the contact function."
+  (let ((eglot-server-programs nil))
+    (cl-letf (((symbol-function 'eglot-csharp--setup) #'ignore)
+              ((symbol-function 'eglot-csharp--find-server) #'ignore)
+              ((symbol-function 'eglot-ensure) #'ignore))
+      (dolist (mode '(csharp-mode eglot-csharp-cshtml-mode))
+        (with-temp-buffer
+          (setq major-mode mode)
+          (eglot-csharp--activate)))
+      (should (equal eglot-server-programs
+                     '(((eglot-csharp-cshtml-mode :language-id "razor")
+                        . eglot-csharp--contact)
+                       ((csharp-mode :language-id "csharp")
+                        . eglot-csharp--contact)))))))
 
 ;;; Roslyn: opening the solution
 
