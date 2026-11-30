@@ -57,3 +57,10 @@ RUN dotnet tool install --global csharp-ls --version "$CSHARP_LS"
 # Restore the fixture once, so a test run needs no network.
 COPY test/fixtures /tmp/fixtures
 RUN dotnet restore /tmp/fixtures/hello/Hello.sln && rm -rf /tmp/fixtures
+
+# The integration image plus Microsoft's Roslyn language server, for
+# plans/multiple-servers.md.  Only prerelease builds are published.
+FROM integration AS roslyn
+
+ARG ROSLYN_LS=5.12.0-1.26426.8
+RUN dotnet tool install --global roslyn-language-server --version "$ROSLYN_LS"
