@@ -18,8 +18,8 @@
 ;;     navigates into C#.
 ;;
 ;; Needs the .NET 11 SDK and csharp-ls 0.29.0, which the Dockerfile's
-;; `integration' stage adds:
-;;   make integration-image integration
+;; `csharp-ls' stage adds:
+;;   make csharp-ls-image integration-csharp-ls
 ;;
 ;; The fixture and helpers are shared with the Roslyn tests, in
 ;; test/eglot-csharp-itest-common.el.  New cases can use
