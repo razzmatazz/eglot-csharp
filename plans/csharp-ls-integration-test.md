@@ -100,11 +100,16 @@ can't go in now, since today disabling the mode shuts the server down.
   **Answered: no.** Sent only through `eglot-workspace-configuration`,
   0.29.0 loads the overriding solution and reports both settings
   (`eglot-csharp-itest-workspace-configuration-settings`).
-- Is the `eglot-path-to-uri` advice still needed? 0.29.0 resolves a
-  definition from a decompiled buffer's `file://` URI too. The test checks
-  the advice's effect (the `csharp:/` URI is sent), not that navigation
-  needs it; whether other cases do is for
-  [simplify-eglot-csharp.md](simplify-eglot-csharp.md).
+- Is the `eglot-path-to-uri` advice still needed? **Answered: yes.**
+  Without it, csharp-ls 0.29.0 adds the cached decompiled file, which sits
+  under the project root, to the project: `Console` in `Program.cs` then
+  resolves to the cached copy. Navigation from that buffer only seems to
+  work because of this. With the advice, definition and hover work from
+  decompiled buffers, but find references and implementation return
+  nothing, a csharp-ls limitation. Source-generated files were
+  inconclusive: implementation on a `[GeneratedRegex]` method returned no
+  generated file either way. A cache outside the project root would stop
+  a leaked `file://` URI from pulling the file into the project.
 - Image size and job time with the SDK; consider running the job only on
   `main` and on a schedule if it's slow.
 
