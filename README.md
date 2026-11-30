@@ -2,14 +2,9 @@
 
 C# language support for the [eglot](https://github.com/joaotavora/eglot) LSP client.
 
-Currently built around [csharp-language-server](https://github.com/razzmatazz/csharp-language-server)
-(`csharp-ls`), with the intention of supporting additional C# LSP servers
-(such as [OmniSharp](https://github.com/OmniSharp/omnisharp-roslyn) and
-[roslyn-lsp](https://github.com/dotnet/vscode-csharp)) in the future.
-
-Requires Emacs 30.1+ and csharp-ls 0.29.0+, which reads the settings below from
-`initializationOptions`; older csharp-ls versions ignore them. csharp-ls 0.29.0
-needs the .NET 11 SDK to run; your projects can still target older .NET versions.
+Works with [csharp-language-server](https://github.com/razzmatazz/csharp-language-server)
+(`csharp-ls`) or Microsoft's [Roslyn language server](https://github.com/dotnet/roslyn),
+whichever you have installed; see [Language servers](#language-servers). Requires Emacs 30.1+.
 
 ## AI Assistance
 
@@ -18,7 +13,7 @@ each source file names its models in an `Assisted-by:` line.
 
 ## Features
 
-- Registers `csharp-ls` as the eglot server for `csharp-mode` and `csharp-ts-mode`
+- Registers `csharp-ls` (or Roslyn) as the eglot server for `csharp-mode` and `csharp-ts-mode`
 - Registers `csharp-ls` for `.cshtml` (Razor) files too, via a thin `web-mode`-derived
   `eglot-csharp-cshtml-mode` — sharing the *same* connection as a project's `.cs` buffers
   rather than starting a redundant second `csharp-ls` process
@@ -32,6 +27,26 @@ each source file names its models in an `Assisted-by:` line.
 The `csharp:/` URI handler is modeled after
 [eglot-java](https://github.com/yveszoundi/eglot-java)'s `jdt://` handler: decompiled
 source is written to a per-project cache directory so Emacs opens it as a normal file.
+
+## Language servers
+
+Install one, or both, with the .NET SDK:
+
+```sh
+dotnet tool install -g csharp-ls                             # csharp-ls
+dotnet tool install -g roslyn-language-server --prerelease   # Roslyn (prerelease builds only)
+```
+
+`eglot-csharp-server` picks which one starts. The default, `auto`, starts csharp-ls if
+it's installed, otherwise Roslyn. Servers are found on `exec-path` or in `~/.dotnet/tools`.
+
+- **csharp-ls** 0.29.0+ needs the .NET 11 SDK to run; your projects can still target older
+  .NET versions. It reads the settings under [Customization](#customization) from
+  `initializationOptions`; older versions ignore them. All of the [Features](#features) work with it.
+- **Roslyn** needs each project restored (`dotnet restore` or a build) before you open it,
+  and eglot 1.20+ (bundled with Emacs 31) for diagnostics. Of the settings under
+  Customization, only `eglot-csharp-solution-path-override` applies to it; set Roslyn's own
+  settings in `eglot-workspace-configuration`. `.cshtml` support is csharp-ls only for now.
 
 ## Installation
 
@@ -134,14 +149,15 @@ starting a second one — see [DESIGN.md](DESIGN.md) for why that matters and ho
 
 | Variable | Default | Description |
 |---|---|---|
-| `eglot-csharp-server-program` | `"csharp-ls"` | Path or name of the `csharp-ls` executable |
+| `eglot-csharp-server` | `auto` | Server to start: `auto` (csharp-ls if installed, else Roslyn), `csharp-ls` or `roslyn` |
+| `eglot-csharp-server-program` | `nil` | Command for that server, as a string or a list with arguments; `nil` uses its usual command |
 | `eglot-csharp-use-metadata-uris` | `t` | Enable `csharp:/` URIs for decompiled sources |
 | `eglot-csharp-metadata-cache-directory` | `".cache/eglot-csharp/metadata"` | Cache directory for decompiled files, relative to the project root |
 | `eglot-csharp-razor-support` | `t` | Enable csharp-ls's Razor (`.cshtml`) document support |
 | `eglot-csharp-analyzers-enabled` | `nil` | Run Roslyn analyzers as part of diagnostics (IDE style rules, NuGet analyzers); increases latency |
 | `eglot-csharp-apply-formatting-options` | `nil` | Let csharp-ls use client-supplied formatting options (may override `.editorconfig`) |
 | `eglot-csharp-locale` | `nil` | Force csharp-ls's diagnostics/message locale, e.g. `"en-US"` or `"de"`; `nil` follows the system locale |
-| `eglot-csharp-solution-path-override` | `nil` | Force a specific `.sln`/`.slnx` file when a workspace has more than one |
+| `eglot-csharp-solution-path-override` | `nil` | Force a specific `.sln`/`.slnx` file when a workspace has more than one (csharp-ls and Roslyn) |
 | `eglot-csharp-log-level` | `nil` | csharp-ls's own log level (`"trace"`/`"debug"`/`"info"`/`"warning"`/`"error"`); `nil` leaves it at csharp-ls's default (`"info"`) |
 | `eglot-csharp-debug-mode` | `nil` | Enable csharp-ls's periodic request-queue statistics logging |
 
@@ -176,6 +192,7 @@ make compile   # byte-compile with -Wall (eask compile --strict)
 make lint      # checkdoc + package-lint (eask lint checkdoc / eask lint package)
 make test      # run the ERT suite in test/eglot-csharp-tests.el
 make integration-image integration  # run the tests against a real csharp-ls
+make roslyn-image integration-roslyn  # ... and against a real Roslyn
 ```
 
 `make ci` builds a local `eglot-csharp-test:emacs-$EMACS` image (see
@@ -201,9 +218,10 @@ the `initializationOptions` plist and its JSON encoding,
 language-ID mapping). It doesn't start a real `csharp-ls`; tests that need
 an `eglot-csharp--server` instance get one backed by a throwaway pipe process.
 
-`test/eglot-csharp-integration-tests.el` runs against a real csharp-ls
-(see its Commentary for what it covers). It needs an image with the .NET
-SDK, so it isn't part of `make ci`; CI runs it too.
+`test/eglot-csharp-integration-tests.el` and
+`test/eglot-csharp-roslyn-integration-tests.el` run against a real csharp-ls and
+Roslyn (see their Commentary for what they cover). They need an image with the .NET
+SDK, so they aren't part of `make ci`; CI runs them too.
 
 See also [CONTRIBUTING.md](CONTRIBUTING.md).
 

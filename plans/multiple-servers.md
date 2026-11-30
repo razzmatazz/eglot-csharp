@@ -197,16 +197,16 @@ Microsoft's work is going. If a user asks for it, it can be a third
 
 1. ~~Spike in the Docker image.~~ Done; see "Roslyn spike results". The
    Dockerfile's `roslyn` stage holds the pinned server.
-2. Add `eglot-csharp-server` and the class split. csharp-ls behavior must
-   not change, and ERT tests must check that.
-3. Add the Roslyn contact and solution loading.
+2. ~~Add `eglot-csharp-server` and the class split.~~ Done.
+3. ~~Add the Roslyn contact and solution loading.~~ Done.
 4. Adopt `MetadataAsSource` buffers into their Roslyn connection, and add
    the `roslyn-source-generated://` handler.
-5. Extend the integration test to Roslyn, using the `roslyn` stage, on a
-   restored fixture.
-6. README: list the servers, with what Roslyn lacks compared with
-   csharp-ls (unrestored projects, `.cshtml` untested). Also docstrings
-   and CHANGELOG.
+5. ~~Extend the integration test to Roslyn.~~ Done:
+   `test/eglot-csharp-roslyn-integration-tests.el` (`make roslyn-image
+   integration-roslyn`), sharing `test/eglot-csharp-itest-common.el` with
+   the csharp-ls tests. Step 4 adds its cases there.
+6. ~~README, docstrings and CHANGELOG.~~ Done for steps 2–3; update the
+   README's Roslyn limitations after step 4.
 
 ## Open questions
 

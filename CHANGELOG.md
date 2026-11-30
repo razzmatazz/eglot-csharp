@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+* Add support for Microsoft's Roslyn language server; `eglot-csharp-server` picks the server, by default whichever is installed.
+* `eglot-csharp-server-program` now defaults to the chosen server's usual command, and accepts a list with arguments.
+* Find servers in `~/.dotnet/tools` even when it isn't on `exec-path`.
+* Test against Roslyn in CI.
 * **Breaking:** require csharp-ls 0.29.0+; settings go in `initializationOptions`, leaving `eglot-workspace-configuration` to you.
 * csharp-ls 0.29.0 needs the .NET 11 SDK installed.
 * Test on Emacs 30.2 and 31.1 in CI.

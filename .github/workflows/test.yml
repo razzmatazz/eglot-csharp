@@ -70,3 +70,21 @@ jobs:
 
       - name: Run integration tests
         run: make integration
+
+      # The image adds Roslyn's language server to the one above.
+      - name: Build Roslyn image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: roslyn
+          build-args: EMACS=${{ matrix.emacs }}
+          tags: eglot-csharp-roslyn:emacs-${{ matrix.emacs }}
+          load: true
+          cache-from: |
+            type=gha,scope=emacs-${{ matrix.emacs }}
+            type=gha,scope=integration-${{ matrix.emacs }}
+            type=gha,scope=roslyn-${{ matrix.emacs }}
+          cache-to: type=gha,mode=max,scope=roslyn-${{ matrix.emacs }}
+
+      - name: Run Roslyn integration tests
+        run: make integration-roslyn

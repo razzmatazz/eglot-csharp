@@ -21,123 +21,31 @@
 ;; `integration' stage adds:
 ;;   make integration-image integration
 ;;
-;; Each test works on a fresh copy of the fixture under a git repository,
-;; as project.el needs one to see `Pages/' as part of the same project.
-;; New cases can use `eglot-csharp-itest--with-fixture' and
-;; `eglot-csharp-itest--visit'.
+;; The fixture and helpers are shared with the Roslyn tests, in
+;; test/eglot-csharp-itest-common.el.  New cases can use
+;; `eglot-csharp-itest--with-fixture' and `eglot-csharp-itest--visit'.
 
 ;;; Code:
 
-(require 'ert)
-(require 'eglot)
-(require 'xref)
-;; Loaded up front so `csharp-mode-hook' is special wherever
-;; `eglot-csharp-itest--with-fixture' binds it.
-(require 'csharp-mode)
-(require 'eglot-csharp)
+(require 'eglot-csharp-itest-common
+         (expand-file-name "eglot-csharp-itest-common"
+                           (file-name-directory (or load-file-name buffer-file-name))))
 
-(defconst eglot-csharp-itest--fixture
-  (expand-file-name "fixtures/hello/"
-                    (file-name-directory (or load-file-name buffer-file-name)))
-  "The fixture solution, copied for each test.")
-
-(defvar eglot-csharp-itest--connect-timeout 15
-  "Seconds to wait for eglot to connect to csharp-ls.")
-
-(defvar eglot-csharp-itest--load-timeout 120
-  "Seconds to wait for csharp-ls to load the solution.")
-
-(defvar eglot-csharp-itest--loaded nil
-  "Non-nil once csharp-ls has reported the solution loaded.")
+(setq eglot-csharp-itest--server 'csharp-ls)
 
 (cl-defmethod eglot-handle-notification :before
-  ((_server eglot-csharp--server) (_method (eql $/progress)) &key value
+  ((_server eglot-csharp--csharp-ls-server) (_method (eql $/progress)) &key value
    &allow-other-keys)
   "Note when csharp-ls's load progress, reported in VALUE, ends."
   (when (equal (plist-get value :kind) "end")
     (setq eglot-csharp-itest--loaded t)))
 
-(defvar eglot-csharp-itest--solutions nil
-  "Solution files csharp-ls has reported loaded, most recent first.")
-
 (cl-defmethod eglot-handle-notification :before
-  ((_server eglot-csharp--server) (_method (eql window/logMessage)) &key message
-   &allow-other-keys)
+  ((_server eglot-csharp--csharp-ls-server) (_method (eql window/logMessage))
+   &key message &allow-other-keys)
   "Note which solution csharp-ls's MESSAGE reports loaded."
   (when (string-match "Finished loading solution \"\\(.*\\)\"" message)
     (push (match-string 1 message) eglot-csharp-itest--solutions)))
-
-(defun eglot-csharp-itest--wait (what timeout pred)
-  "Wait up to TIMEOUT seconds until PRED returns non-nil, or fail the test.
-WHAT names the condition in the failure message."
-  (let ((deadline (+ (float-time) timeout)))
-    (while (and (not (funcall pred)) (< (float-time) deadline))
-      (accept-process-output nil 0.1))
-    (unless (funcall pred)
-      (ert-fail (format "Timed out after %ss waiting for %s" timeout what)))))
-
-(defmacro eglot-csharp-itest--with-fixture (dir &rest body)
-  "Run BODY with DIR bound to a fresh copy of the fixture.
-`eglot-csharp-mode' is enabled from the major-mode hooks, as a user's
-configuration would.  Shuts down the servers, kills the buffers and
-deletes the copy afterwards."
-  (declare (indent 1))
-  `(let* ((,dir (file-name-as-directory (make-temp-file "eglot-csharp-itest" t)))
-          (csharp-mode-hook '(eglot-csharp-mode))
-          (eglot-csharp-cshtml-mode-hook '(eglot-csharp-mode))
-          (auto-mode-alist (cons '("\\.cshtml\\'" . eglot-csharp-cshtml-mode)
-                                 auto-mode-alist))
-          (eglot-csharp-itest--loaded nil)
-          (eglot-csharp-itest--solutions nil)
-          ;; Navigating saves the known projects, by default in a
-          ;; directory the container doesn't have.
-          (project-list-file (expand-file-name "projects.eld" ,dir)))
-     (unwind-protect
-         (progn
-           (copy-directory eglot-csharp-itest--fixture ,dir nil nil t)
-           (let ((default-directory ,dir))
-             (call-process "git" nil nil nil "init" "-q"))
-           ,@body)
-       (dolist (server (eglot-csharp-itest--servers))
-         (ignore-errors (eglot-shutdown server)))
-       (dolist (buf (buffer-list))
-         (when (string-prefix-p ,dir (or (buffer-file-name buf) ""))
-           (kill-buffer buf)))
-       (delete-directory ,dir t))))
-
-(defun eglot-csharp-itest--servers ()
-  "Return all running eglot servers."
-  (let (servers)
-    (maphash (lambda (_project ss) (setq servers (append ss servers)))
-             eglot--servers-by-project)
-    servers))
-
-(defun eglot-csharp-itest--visit (dir file)
-  "Visit FILE in DIR and wait until eglot manages it and the solution is loaded."
-  (find-file (expand-file-name file dir))
-  ;; `eglot-ensure' connects from `post-command-hook', which batch never runs.
-  (run-hooks 'post-command-hook)
-  (eglot-csharp-itest--wait "the connection" eglot-csharp-itest--connect-timeout
-                            #'eglot-current-server)
-  (eglot-csharp-itest--wait "the solution to load" eglot-csharp-itest--load-timeout
-                            (lambda () eglot-csharp-itest--loaded)))
-
-(defun eglot-csharp-itest--find-definition (needle)
-  "Go to the definition of what the first match for NEEDLE names.
-NEEDLE is a regexp; its group 1, or else the whole match, is the
-identifier.  Return the buffer xref lands in."
-  (goto-char (point-min))
-  (re-search-forward needle)
-  (goto-char (1+ (or (match-beginning 1) (match-beginning 0))))
-  (condition-case err
-      (xref-find-definitions
-       (xref-backend-identifier-at-point (xref-find-backend)))
-    (user-error
-     (ert-fail (list (error-message-string err)
-                     :needle needle :file buffer-file-name
-                     :line (string-trim (thing-at-point 'line t))
-                     :uri (plist-get (eglot--TextDocumentIdentifier) :uri)))))
-  (current-buffer))
 
 (ert-deftest eglot-csharp-itest-settings-reach-server ()
   "csharp-ls's effective configuration has the settings we sent."
