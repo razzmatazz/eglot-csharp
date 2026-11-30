@@ -101,7 +101,7 @@ disk I/O against the cache file. Emacs never has to understand the
 ### Cache file placement
 
 `eglot-csharp--metadata-uri-cache-file` maps a URI to
-`<project-root>/<eglot-csharp-metadata-cache-directory>/<basename>`, e.g.:
+`<project-root>/<eglot-csharp--metadata-cache-directory>/<basename>`, e.g.:
 
 ```
 csharp:/.../project1.csproj/decompiled/System.Console.cs
@@ -120,10 +120,10 @@ recursively while parsing the `csharp:/` URI itself.
 ## Mechanism 2: server settings
 
 An `eglot-initialization-options` method on `eglot-csharp--csharp-ls-server`
-sends the `eglot-csharp-*` options to csharp-ls as `(:csharp (...))` in
-`initialize`'s `initializationOptions`, which csharp-ls reads from 0.29.0 on.
-eglot calls it in the buffer that starts the connection, so dir-local values of
-the options apply.
+sends csharp-ls the settings the package's features need, `useMetadataUris` and
+`razorSupport`, plus `eglot-csharp-solution-path-override` if set, in
+`initialize`'s `initializationOptions` (read from csharp-ls 0.29.0 on). Every
+other setting is the user's, in `eglot-workspace-configuration`.
 
 Roslyn gets no options. Users set its settings in
 `eglot-workspace-configuration`.

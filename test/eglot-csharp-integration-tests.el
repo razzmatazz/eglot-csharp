@@ -7,10 +7,10 @@
 ;; Runs eglot-csharp against a real csharp-ls on the Razor Pages app in
 ;; test/fixtures/hello, to check what the unit suite can't:
 ;;
-;;   - csharp-ls loads the solution and reports the settings we sent as
-;;     its effective configuration (`$/csharp/debugInfo'), including the
-;;     solution path and analyzers when sent only through
-;;     `eglot-workspace-configuration';
+;;   - csharp-ls reports, as its effective configuration
+;;     (`$/csharp/debugInfo'), the settings the package sends and those
+;;     the user sets in `eglot-workspace-configuration', including the
+;;     solution path from either;
 ;;   - go to definition reaches decompiled sources, and goes on from
 ;;     inside them (the `csharp:/' handler and `eglot-path-to-uri' advice),
 ;;     and opening them leaves the project's own code bound as before;
@@ -48,13 +48,12 @@
     (push (match-string 1 message) eglot-csharp-itest--solutions)))
 
 (ert-deftest eglot-csharp-itest-settings-reach-server ()
-  "csharp-ls's effective configuration has the settings we sent."
+  "csharp-ls's effective configuration has the package's and the user's settings."
   (eglot-csharp-itest--with-fixture dir
-    (let ((eglot-csharp-debug-mode t)  ; `$/csharp/debugInfo' needs it
-          (eglot-csharp-log-level "debug")
-          (eglot-csharp-analyzers-enabled t)
-          (eglot-csharp-locale "de")
-          (eglot-csharp-solution-path-override (expand-file-name "Hello.sln" dir)))
+    (let ((eglot-csharp-solution-path-override (expand-file-name "Hello.sln" dir))
+          (eglot-workspace-configuration
+           '(:csharp (:debug (:debugMode t)  ; `$/csharp/debugInfo' needs it
+                      :logLevel "debug" :analyzersEnabled t :locale "de"))))
       (eglot-csharp-itest--visit dir "Program.cs")
       (let ((config (plist-get (jsonrpc-request (eglot-current-server)
                                                 :$/csharp/debugInfo nil)
@@ -69,13 +68,12 @@
 
 (ert-deftest eglot-csharp-itest-workspace-configuration-settings ()
   "Settings that steer loading also work from `eglot-workspace-configuration'.
-That reaches csharp-ls after `initialize', so this tells whether those
-settings could move there from `initializationOptions'."
+That reaches csharp-ls after `initialize'."
   (eglot-csharp-itest--with-fixture dir
     (let* ((alt (expand-file-name "Alt.sln" dir))
-           (eglot-csharp-debug-mode t)  ; `$/csharp/debugInfo' needs it
            (eglot-workspace-configuration
-            `(:csharp (:solutionPathOverride ,alt :analyzersEnabled t))))
+            `(:csharp (:solutionPathOverride ,alt :analyzersEnabled t
+                       :debug (:debugMode t)))))
       (copy-file (expand-file-name "Hello.sln" dir) alt)
       (eglot-csharp-itest--visit dir "Program.cs")
       (eglot-csharp-itest--wait "Alt.sln to load" eglot-csharp-itest--load-timeout
