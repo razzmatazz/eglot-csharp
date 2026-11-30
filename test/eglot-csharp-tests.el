@@ -127,5 +127,37 @@ reached csharp-ls.  See CONTRIBUTING.md."
     (eglot-csharp-cshtml-mode)
     (should (derived-mode-p 'web-mode))))
 
+;;; Inert on load
+
+(ert-deftest eglot-csharp-test-handler-installed-on-setup ()
+  "The `csharp:/' handler is added by `eglot-csharp--setup', not by loading."
+  (let ((entry (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler))
+        (file-name-handler-alist
+         (seq-remove (lambda (e) (eq (cdr e) #'eglot-csharp--metadata-uri-handler))
+                     file-name-handler-alist)))
+    (load "eglot-csharp" nil t)
+    (should-not (member entry file-name-handler-alist))
+    (unwind-protect
+        (progn
+          (eglot-csharp--setup)
+          (should (member entry file-name-handler-alist)))
+      (advice-remove 'eglot-path-to-uri #'eglot-csharp--path-to-uri))))
+
+(ert-deftest eglot-csharp-test-autoloads-leave-auto-mode-alist-alone ()
+  "The package's autoloads don't claim any file extension."
+  (let ((dir (file-name-as-directory (make-temp-file "eglot-csharp-autoloads" t))))
+    (unwind-protect
+        (let ((output (expand-file-name "autoloads.el" dir)))
+          (copy-file (locate-library "eglot-csharp.el") dir)
+          (loaddefs-generate dir output)
+          (with-temp-buffer
+            (insert-file-contents output)
+            (should (search-forward "eglot-csharp-cshtml-mode" nil t))
+            (goto-char (point-min))
+            ;; The quoted symbol, as a form would have it; the mode's
+            ;; docstring names the variable too.
+            (should-not (search-forward "'auto-mode-alist" nil t))))
+      (delete-directory dir t))))
+
 (provide 'eglot-csharp-tests)
 ;;; eglot-csharp-tests.el ends here

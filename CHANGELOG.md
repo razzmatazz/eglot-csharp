@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 * Test on Emacs 30.2 and 31.1 in CI.
 * Test against csharp-ls 0.29.0 in CI, including navigation into decompiled sources and from `.cshtml` files.
 * Fix `LICENSE` to hold the GPL v3 text the headers state.
+* **Breaking:** `.cshtml` files are no longer claimed automatically; see README to opt in.
 
 ## [0.2.1] - 2026-10-20
 * Fix settings never reaching csharp-ls when a boolean option was off. Reported by Craig Brozefsky.
