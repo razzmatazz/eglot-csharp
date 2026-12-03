@@ -6,7 +6,7 @@
 
 ;; Minimal starter test suite for eglot-csharp.el.  Run via:
 ;;   eask test ert test/eglot-csharp-tests.el
-;; or, via the Docker-based harness (see README.md's "Development" section):
+;; or, via the Docker-based harness (see CONTRIBUTING.md):
 ;;   make test
 ;;
 ;; These are deliberately limited to pure, in-process logic that needs no
