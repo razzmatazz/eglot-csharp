@@ -238,7 +238,7 @@ PATH and ARGS.  See DESIGN.md, \"Mechanism 4\"."
 
 ;;; `.cshtml' (Razor) support
 
-(declare-function web-mode "web-mode")
+(declare-function web-mode "ext:web-mode")
 
 ;;;###autoload
 (define-derived-mode eglot-csharp-cshtml-mode web-mode "Razor"
