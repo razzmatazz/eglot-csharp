@@ -2,3 +2,4 @@
 *.elc
 test/fixtures/*/bin/
 test/fixtures/*/obj/
+.ci/

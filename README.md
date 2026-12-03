@@ -183,6 +183,7 @@ make compile   # byte-compile with -Wall (eask compile --strict)
 make lint      # checkdoc + package-lint (eask lint checkdoc / eask lint package)
 make test      # run the ERT suite in test/eglot-csharp-tests.el
 make roslyn-image integration  # run the tests against real csharp-ls and Roslyn
+make melpazoid  # MELPA's review checks, as before a submission; reports in .ci/
 ```
 
 `make ci` builds a local `eglot-csharp-test:emacs-$EMACS` image (see

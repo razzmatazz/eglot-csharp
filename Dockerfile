@@ -23,9 +23,10 @@ RUN curl -fsSL --retry 5 https://ftp.gnu.org/gnu/emacs/emacs-${EMACS}.tar.xz | t
 
 FROM ubuntu:26.04 AS test
 
+# python3 runs melpazoid's checks, see tools/melpazoid.py.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      curl git ca-certificates unzip \
+      curl git ca-certificates unzip python3 \
       libgnutls30t64 libncurses6 zlib1g && \
     rm -rf /var/lib/apt/lists/*
 
