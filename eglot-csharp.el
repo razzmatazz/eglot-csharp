@@ -32,30 +32,13 @@
 ;; C# extension for the eglot LSP client.  It starts csharp-ls
 ;; (https://github.com/razzmatazz/csharp-language-server) or Microsoft's
 ;; Roslyn language server, whichever `eglot-csharp-server' picks.  See the
-;; README for its features.
+;; README for its features and how to set it up.
 ;;
 ;; Server settings go in `eglot-workspace-configuration', e.g.
 ;; `(:csharp (:analyzersEnabled t))' for csharp-ls.
 ;;
 ;; The `csharp:/' URI handler is modeled after eglot-java's `jdt://' handler:
 ;; https://github.com/yveszoundi/eglot-java/blob/main/eglot-java.el
-;;
-;; Usage:
-;;
-;;   (add-hook 'csharp-mode-hook #'eglot-csharp-mode)
-;;   (add-hook 'csharp-ts-mode-hook #'eglot-csharp-mode)
-;;
-;;   Then open any .cs file in a project that has a .sln or .csproj.
-;;   Loading the package alone changes nothing.
-;;
-;; Or activate manually:
-;;
-;;   M-x eglot-csharp-mode
-;;
-;; Sample minimal configuration (use-package):
-;;
-;;   (use-package eglot-csharp
-;;     :hook ((csharp-mode csharp-ts-mode) . eglot-csharp-mode))
 
 ;;; Code:
 
