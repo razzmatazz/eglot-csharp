@@ -1,6 +1,7 @@
 # Contributing to eglot-csharp
 
-How the package works inside is in [DESIGN.md](DESIGN.md).
+How the package works inside is in [DESIGN.md](DESIGN.md). How to cut a
+release is in [RELEASING.md](RELEASING.md).
 
 ## Building and testing
 
