@@ -51,14 +51,13 @@ ITEST = $(DOCKER) run --rm -v "$(CURDIR)":/src -w /src $(1) \
 	  sh -c 'eask install-deps --dev && s=0 && \
 	         for f in $(2); do eask test ert $$f || s=1; done; exit $$s'
 
-CSHARP_LS_TESTS := test/eglot-csharp-integration-tests.el
+CSHARP_LS_TESTS := test/eglot-csharp-csharp-ls-integration-tests.el
 ROSLYN_TESTS := test/eglot-csharp-roslyn-integration-tests.el
 
-# The image above plus the .NET SDK and csharp-ls.
+# The image above plus the .NET SDK and each server.
 csharp-ls-image:
 	$(DOCKER) build --build-arg EMACS=$(EMACS) --target csharp-ls -t $(CSHARP_LS_IMAGE) .
 
-# The csharp-ls image plus Roslyn's language server; it runs either suite.
 roslyn-image:
 	$(DOCKER) build --build-arg EMACS=$(EMACS) --target roslyn -t $(ROSLYN_IMAGE) .
 
@@ -70,9 +69,9 @@ integration-csharp-ls:
 integration-roslyn:
 	$(call ITEST,$(ROSLYN_IMAGE),$(ROSLYN_TESTS))
 
-# Both suites, in the Roslyn image.
+# Both suites, each in its own image; -k runs the second if the first fails.
 integration:
-	$(call ITEST,$(ROSLYN_IMAGE),$(CSHARP_LS_TESTS) $(ROSLYN_TESTS))
+	$(MAKE) -k integration-csharp-ls integration-roslyn
 
 # melpazoid, as MELPA's reviewers run it on a submission, in two
 # containers, so it does not run on the host.  Slow, so not part of ci;

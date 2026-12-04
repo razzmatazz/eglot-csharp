@@ -35,10 +35,9 @@ ENV PATH="/opt/emacs/bin:/root/.local/bin:$PATH"
 
 RUN curl -fsSL https://raw.githubusercontent.com/emacs-eask/cli/master/webinstall/install.sh | sh
 
-# For test/eglot-csharp-integration-tests.el: the .NET SDK and a pinned
-# csharp-ls.  Ubuntu 26.04 packages only SDK 10, and csharp-ls 0.29.0 needs
-# SDK 11.  Bump CSHARP_LS on purpose, not by accident.
-FROM test AS csharp-ls
+# The .NET SDK, which both servers' integration tests need.  Ubuntu 26.04
+# packages only SDK 10, and csharp-ls 0.29.0 needs SDK 11.
+FROM test AS dotnet
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libicu78 && \
@@ -52,17 +51,20 @@ ENV PATH="$DOTNET_ROOT:/root/.dotnet/tools:$PATH"
 RUN curl -fsSL --retry 5 https://dot.net/v1/dotnet-install.sh | \
       bash -s -- --channel 11.0 --install-dir "$DOTNET_ROOT"
 
-ARG CSHARP_LS=0.29.0
-RUN dotnet tool install --global csharp-ls --version "$CSHARP_LS"
-
 # Restore the fixture once, so a test run needs no network.
 COPY test/fixtures /tmp/fixtures
 RUN dotnet restore /tmp/fixtures/hello/Hello.sln && rm -rf /tmp/fixtures
 
-# The csharp-ls image plus Microsoft's Roslyn language server, for
-# test/eglot-csharp-roslyn-integration-tests.el; it can run both servers'
-# tests.  Only prerelease builds are published.
-FROM csharp-ls AS roslyn
+# For test/eglot-csharp-csharp-ls-integration-tests.el: a pinned csharp-ls.
+# Bump CSHARP_LS on purpose, not by accident.
+FROM dotnet AS csharp-ls
+
+ARG CSHARP_LS=0.29.0
+RUN dotnet tool install --global csharp-ls --version "$CSHARP_LS"
+
+# For test/eglot-csharp-roslyn-integration-tests.el: Microsoft's Roslyn
+# language server.  Only prerelease builds are published.
+FROM dotnet AS roslyn
 
 ARG ROSLYN_LS=5.12.0-1.26426.8
 RUN dotnet tool install --global roslyn-language-server --version "$ROSLYN_LS"

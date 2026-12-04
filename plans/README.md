@@ -12,4 +12,4 @@ Status: 📝 proposed · 🚧 in progress · ✅ done · ❌ dropped
 | ✅ | [simplify-eglot-csharp.md](simplify-eglot-csharp.md) | |
 | ✅ | [cshtml-razor-support.md](cshtml-razor-support.md) | Shared-connection adoption and cross-file navigation not yet manually verified. |
 | ✅ | [transitive-metadata-navigation.md](transitive-metadata-navigation.md) | |
-| ✅ | [multiple-servers.md](multiple-servers.md) | Adds Roslyn LSP as an option alongside csharp-ls. Step 4 (`MetadataAsSource` adoption, source-generated URIs) not done. |
+| ✅ | [multiple-servers.md](multiple-servers.md) | Adds Roslyn LSP as an option alongside csharp-ls. |

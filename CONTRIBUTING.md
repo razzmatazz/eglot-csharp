@@ -14,7 +14,7 @@ make ci        # build the image, install deps, then compile, lint and test in p
 make compile   # byte-compile with -Wall (eask compile --strict)
 make lint      # checkdoc + package-lint (eask lint checkdoc / eask lint package)
 make test      # run the ERT suite in test/eglot-csharp-tests.el
-make roslyn-image integration  # run the tests against real csharp-ls and Roslyn
+make csharp-ls-image roslyn-image integration  # run the tests against real csharp-ls and Roslyn
 make melpazoid  # MELPA's review checks, as before a submission; reports in .ci/
 ```
 
@@ -32,7 +32,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the same targets on every
 push and PR, against Emacs 30.2 and 31.1.
 
 `test/eglot-csharp-tests.el` covers in-process logic and never starts a
-real server. `test/eglot-csharp-integration-tests.el` and
+real server. `test/eglot-csharp-csharp-ls-integration-tests.el` and
 `test/eglot-csharp-roslyn-integration-tests.el` run against real csharp-ls
 and Roslyn; they need an image with the .NET SDK, so they aren't part of
 `make ci`, but CI runs them too. Each file's Commentary says what it covers.

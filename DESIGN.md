@@ -222,14 +222,25 @@ target, and edits would desync the buffer's contents from the URI the
 server still thinks it's serving (the server, not the client, owns the
 "true" source of a decompiled/generated document).
 
+## Mechanism 6: Roslyn's decompiled and generated sources
+
+Roslyn writes decompiled sources to plain files under `MetadataAsSource`,
+outside the project, so eglot would start a second Roslyn for them.
+`eglot-csharp--find-server` instead returns the connection eglot recorded
+in `eglot--servers-by-xrefed-file` when it navigated there, and
+`eglot-csharp--adopt-into` attaches the buffer to it. Its
+`roslyn-source-generated://` URIs go through Mechanisms 1 and 4, fetched
+with `workspace/textDocumentContent` instead of `csharp/metadata`. See
+[plans/multiple-servers.md](plans/multiple-servers.md).
+
 ## Summary of moving parts
 
 | Piece | Purpose |
 |---|---|
 | `eglot-csharp--contact` | Start the server `eglot-csharp-server` picks |
-| `eglot-csharp--adopt-into` | Keep a project's `.cs` and `.cshtml` buffers on one server |
+| `eglot-csharp--adopt-into` | Keep a project's `.cs` and `.cshtml` buffers, and Roslyn's decompiled ones, on one server |
 | `solution/open` from `eglot-connect-hook` | Have Roslyn load the project |
-| `file-name-handler-alist` entry for `\`csharp:/` | Get the *first* `find-file` on a metadata URI to open a real, cached file |
+| `file-name-handler-alist` entry for `\`csharp:/` and `roslyn-source-generated://` | Get the *first* `find-file` on a metadata URI to open a real, cached file |
 | `<cache-file>.metadata-uri` sidecar | Remember which `csharp:/...` URI a cache file was fetched from |
 | `:around` advice on `eglot-path-to-uri` | Make *every* later LSP request for that buffer re-address it by the original URI, however many times eglot recomputes it |
 | `eglot-initialization-options` → `csharp.useMetadataUris` | Ask the server to hand out `csharp:/` URIs in the first place |

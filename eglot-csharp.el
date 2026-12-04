@@ -111,22 +111,35 @@ Nil lets the server pick."
 ;;; Internal helpers
 
 (defun eglot-csharp--metadata-uri-cache-file (uri)
-  "Return the cache file path for a `csharp:/' URI.
-The URI's basename, in `eglot-csharp--metadata-cache-directory'."
+  "Return the cache file path for a `csharp:/' or Roslyn source-generated URI.
+The URI's basename, without its query, in
+`eglot-csharp--metadata-cache-directory'."
   (let* ((proj-root (project-root (project-current t)))
          (cache-dir (expand-file-name eglot-csharp--metadata-cache-directory
                                       proj-root))
          ;; Not `file-name-nondirectory', which would call this package's
-         ;; `csharp:/' handler again.
-         (basename  (and (string-match "/\\([^/]+\\)\\'" uri)
-                         (match-string 1 uri))))
+         ;; URI handler again.
+         (path      (car (split-string uri "?")))
+         (basename  (and (string-match "/\\([^/]+\\)\\'" path)
+                         (match-string 1 path))))
     (expand-file-name basename cache-dir)))
 
+(defun eglot-csharp--roslyn-decompiled-file-p (file)
+  "Return non-nil if FILE is source Roslyn decompiled, outside the project."
+  (and file (string-match-p "/MetadataAsSource/" file)))
+
 (defun eglot-csharp--find-server ()
-  "Return this package's connection for the current project, or nil."
-  (when-let* ((project (eglot--current-project))
-              (servers (gethash project eglot--servers-by-project)))
-    (cl-find-if (lambda (s) (cl-typep s 'eglot-csharp--server)) servers)))
+  "Return this package's connection for the current buffer, or nil.
+That's the project's, or for source Roslyn decompiled, the Roslyn
+connection that navigated there; see DESIGN.md, \"Mechanism 6\"."
+  (or (when-let* ((project (eglot--current-project))
+                  (servers (gethash project eglot--servers-by-project)))
+        (cl-find-if (lambda (s) (cl-typep s 'eglot-csharp--server)) servers))
+      (when-let* (((eglot-csharp--roslyn-decompiled-file-p buffer-file-name))
+                  (server (gethash (expand-file-name buffer-file-name)
+                                   eglot--servers-by-xrefed-file))
+                  ((cl-typep server 'eglot-csharp--roslyn-server)))
+        server)))
 
 (defun eglot-csharp--metadata-uri-sidecar-file (cache-file)
   "Return the file next to CACHE-FILE that records the URI it came from.
@@ -142,10 +155,26 @@ See DESIGN.md, \"Mechanism 4\"."
          (insert-file-contents sidecar)
          (buffer-string))))))
 
-;;; `csharp:/' URI handler
+;;; `csharp:/' and `roslyn-source-generated://' URI handler
+
+(defconst eglot-csharp--metadata-uri-regexp
+  "\\`\\(?:csharp:/\\|roslyn-source-generated://\\)"
+  "URIs `eglot-csharp--metadata-uri-handler' fetches source for.")
+
+(defun eglot-csharp--fetch-source (server uri)
+  "Return the source text SERVER has for URI, or nil.
+csharp-ls serves `csharp:/' URIs by `csharp/metadata', Roslyn its
+source-generated ones by LSP 3.18's `workspace/textDocumentContent'."
+  (if (string-prefix-p "csharp:" uri)
+      (plist-get (jsonrpc-request server :csharp/metadata
+                                  `(:textDocument (:uri ,uri)))
+                 :source)
+    (plist-get (jsonrpc-request server :workspace/textDocumentContent
+                                `(:uri ,uri))
+               :text)))
 
 (defun eglot-csharp--metadata-uri-handler (_operation &rest args)
-  "Return the cache file for the `csharp:/' URI in ARGS, fetching it if needed.
+  "Return the cache file for the URI in ARGS, fetching it if needed.
 Whatever _OPERATION is, the result is a plain file path that Emacs then
 works with as usual; see DESIGN.md, \"Mechanism 1\"."
   (let* ((uri        (car args))
@@ -155,12 +184,9 @@ works with as usual; see DESIGN.md, \"Mechanism 1\"."
       (let* ((server   (or (eglot-csharp--find-server)
                            (user-error
                             "Eglot-csharp: no active server for %s" uri)))
-             (response (jsonrpc-request server
-                         :csharp/metadata
-                         `(:textDocument (:uri ,uri))))
-             (source   (or (plist-get response :source)
+             (source   (or (eglot-csharp--fetch-source server uri)
                            (user-error
-                            "Eglot-csharp: csharp/metadata returned no source for %s" uri))))
+                            "Eglot-csharp: the server returned no source for %s" uri))))
         (make-directory (file-name-directory cache-file) t)
         (with-temp-file cache-file
           (insert source))))
@@ -231,9 +257,10 @@ PATH and ARGS.  See DESIGN.md, \"Mechanism 4\"."
       (apply orig-fun path args)))
 
 (defun eglot-csharp--maybe-mark-metadata-buffer-read-only ()
-  "Make the current buffer read-only if it visits a cached decompiled source."
+  "Make the current buffer read-only if it visits decompiled or generated source."
   (when (and buffer-file-name
-            (eglot-csharp--metadata-uri-for-path buffer-file-name))
+             (or (eglot-csharp--metadata-uri-for-path buffer-file-name)
+                 (eglot-csharp--roslyn-decompiled-file-p buffer-file-name)))
     (setq buffer-read-only t)))
 
 ;;; `.cshtml' (Razor) support
@@ -273,6 +300,8 @@ stops managing this buffer; the server keeps running."
 (defun eglot-csharp--adopt-into (server)
   "Have SERVER manage the current buffer, adding its major mode if needed.
 Otherwise eglot would start a second server for it; see DESIGN.md."
+  ;; For a file outside SERVER's project, where eglot wouldn't look.
+  (setq eglot--cached-server server)
   (cl-pushnew (cons major-mode (eglot-csharp--language-id-for-mode major-mode))
               (eglot--languages server)
               :key #'car)
@@ -316,7 +345,8 @@ or roslyn-language-server (%s)"
 Run each time `eglot-csharp-mode' is enabled; repeating it does nothing."
   (advice-add 'eglot-path-to-uri :around #'eglot-csharp--path-to-uri)
   (add-to-list 'file-name-handler-alist
-               (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler))
+               (cons eglot-csharp--metadata-uri-regexp
+                     #'eglot-csharp--metadata-uri-handler))
   (add-hook 'eglot-connect-hook #'eglot-csharp--roslyn-open))
 
 (defun eglot-csharp--activate ()

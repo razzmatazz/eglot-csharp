@@ -5,7 +5,7 @@
 ;;; Commentary:
 
 ;; Helpers shared by the integration tests against real servers:
-;; test/eglot-csharp-integration-tests.el (csharp-ls) and
+;; test/eglot-csharp-csharp-ls-integration-tests.el (csharp-ls) and
 ;; test/eglot-csharp-roslyn-integration-tests.el (Roslyn).  Each test
 ;; works on a fresh copy of the Razor Pages app in test/fixtures/hello,
 ;; under a git repository, as project.el needs one to see `Pages/' as
@@ -118,6 +118,34 @@ identifier.  Return the buffer xref lands in."
                      :needle needle :file buffer-file-name
                      :line (string-trim (thing-at-point 'line t))
                      :uri (plist-get (eglot--TextDocumentIdentifier) :uri)))))
+  (current-buffer))
+
+(defun eglot-csharp-itest--source-generated (dir)
+  "Go to the implementation of the fixture's generated regex in DIR.
+Assert it's read-only generated code, and return its buffer."
+  (eglot-csharp-itest--visit dir "Patterns.cs")
+  (goto-char (point-min))
+  (search-forward "Hs(")
+  (backward-char 2)
+  ;; Roslyn also returns the declaration here, so eglot would list both;
+  ;; pick the other, as from the list.
+  (let* ((items (eglot--lsp-xrefs-for-method :textDocument/implementation))
+         (files (mapcar (lambda (i) (xref-location-group (xref-item-location i)))
+                        items))
+         (generated (seq-find (lambda (i)
+                                (not (string-suffix-p
+                                      "/Patterns.cs"
+                                      (xref-location-group (xref-item-location i)))))
+                              items)))
+    (unless generated
+      (ert-fail (list "No implementation outside Patterns.cs" :files files)))
+    (condition-case err
+        (xref-pop-to-location generated)
+      (error (ert-fail (list (error-message-string err) :files files)))))
+  (should-not (equal buffer-file-name (expand-file-name "Patterns.cs" dir)))
+  (goto-char (point-min))
+  (should (re-search-forward "partial [.:[:alnum:]]*Regex Hs()" nil t))
+  (should buffer-read-only)
   (current-buffer))
 
 (provide 'eglot-csharp-itest-common)

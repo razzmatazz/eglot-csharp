@@ -53,9 +53,26 @@ jobs:
       - name: Run ERT tests
         run: make test
 
-      # The image adds the .NET SDK, csharp-ls and Roslyn's language server
-      # to the one above, reusing its cached layers.
-      - name: Build integration image
+      # Each server's image adds the .NET SDK and that server to the one
+      # above, reusing its cached layers.
+      - name: Build csharp-ls image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: csharp-ls
+          build-args: EMACS=${{ matrix.emacs }}
+          tags: eglot-csharp-csharp-ls:emacs-${{ matrix.emacs }}
+          load: true
+          cache-from: |
+            type=gha,scope=emacs-${{ matrix.emacs }}
+            type=gha,scope=csharp-ls-${{ matrix.emacs }}
+          cache-to: type=gha,mode=max,scope=csharp-ls-${{ matrix.emacs }}
+
+      - name: Run csharp-ls integration tests
+        run: make integration-csharp-ls
+
+      - name: Build Roslyn image
+        if: ${{ !cancelled() }}
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -65,8 +82,10 @@ jobs:
           load: true
           cache-from: |
             type=gha,scope=emacs-${{ matrix.emacs }}
+            type=gha,scope=csharp-ls-${{ matrix.emacs }}
             type=gha,scope=roslyn-${{ matrix.emacs }}
           cache-to: type=gha,mode=max,scope=roslyn-${{ matrix.emacs }}
 
-      - name: Run integration tests
-        run: make integration
+      - name: Run Roslyn integration tests
+        if: ${{ !cancelled() }}
+        run: make integration-roslyn

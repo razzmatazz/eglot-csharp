@@ -1,4 +1,4 @@
-;;; eglot-csharp-integration-tests.el --- Tests against a real csharp-ls  -*- lexical-binding: t; -*-
+;;; eglot-csharp-csharp-ls-integration-tests.el --- Tests against a real csharp-ls  -*- lexical-binding: t; -*-
 
 ;; Assisted-by: Claude:claude-opus-5-5
 
@@ -14,6 +14,7 @@
 ;;   - go to definition reaches decompiled sources, and goes on from
 ;;     inside them (the `csharp:/' handler and `eglot-path-to-uri' advice),
 ;;     and opening them leaves the project's own code bound as before;
+;;   - go to implementation reaches source-generated code;
 ;;   - a `.cshtml' buffer shares the `.cs' buffers' connection and
 ;;     navigates into C#.
 ;;
@@ -47,7 +48,7 @@
   (when (string-match "Finished loading solution \"\\(.*\\)\"" message)
     (push (match-string 1 message) eglot-csharp-itest--solutions)))
 
-(ert-deftest eglot-csharp-itest-settings-reach-server ()
+(ert-deftest eglot-csharp-csharp-ls-itest-settings-reach-server ()
   "csharp-ls's effective configuration has the package's and the user's settings."
   (eglot-csharp-itest--with-fixture dir
     (let ((eglot-csharp-solution-path-override (expand-file-name "Hello.sln" dir))
@@ -66,7 +67,7 @@
         (should (eq (plist-get config :useMetadataUris) t))
         (should (eq (plist-get config :razorSupport) t))))))
 
-(ert-deftest eglot-csharp-itest-workspace-configuration-settings ()
+(ert-deftest eglot-csharp-csharp-ls-itest-workspace-configuration-settings ()
   "Settings that steer loading also work from `eglot-workspace-configuration'.
 That reaches csharp-ls after `initialize'."
   (eglot-csharp-itest--with-fixture dir
@@ -84,7 +85,7 @@ That reaches csharp-ls after `initialize'."
         (should (equal (plist-get config :solutionPathOverride) alt))
         (should (eq (plist-get config :analyzersEnabled) t))))))
 
-(ert-deftest eglot-csharp-itest-navigate-into-decompiled-sources ()
+(ert-deftest eglot-csharp-csharp-ls-itest-navigate-into-decompiled-sources ()
   "Go to definition reaches decompiled sources, and on from there."
   (eglot-csharp-itest--with-fixture dir
     (eglot-csharp-itest--visit dir "Program.cs")
@@ -105,7 +106,7 @@ That reaches csharp-ls after `initialize'."
           (should buffer-read-only)
           (should (looking-at-p "TextWriter")))))))
 
-(ert-deftest eglot-csharp-itest-decompiled-source-stays-out-of-project ()
+(ert-deftest eglot-csharp-csharp-ls-itest-decompiled-source-stays-out-of-project ()
   "Opening decompiled source doesn't make it part of the project.
 Without the `eglot-path-to-uri' advice, csharp-ls adds the cache file,
 which sits under the project root, to the project as source, and the
@@ -124,7 +125,14 @@ project's own code then binds to that copy."
           (should (string-prefix-p "csharp:/"
                                    (plist-get (aref locations 0) :uri))))))))
 
-(ert-deftest eglot-csharp-itest-cshtml-shares-connection ()
+(ert-deftest eglot-csharp-csharp-ls-itest-navigate-into-source-generated-code ()
+  "Go to implementation reaches source-generated code, read-only.
+csharp-ls 0.29.0 returns only the declaration, so this is expected to fail."
+  :expected-result :failed
+  (eglot-csharp-itest--with-fixture dir
+    (eglot-csharp-itest--source-generated dir)))
+
+(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-shares-connection ()
   "A `.cshtml' buffer joins the `.cs' buffers' server and navigates from it."
   (skip-unless (require 'web-mode nil t))
   (eglot-csharp-itest--with-fixture dir
@@ -139,7 +147,7 @@ project's own code then binds to that copy."
                        (expand-file-name "Pages/Index.cshtml.cs" dir)))
         (should (looking-at-p "Greeting"))))))
 
-(ert-deftest eglot-csharp-itest-disable-detaches-only-this-buffer ()
+(ert-deftest eglot-csharp-csharp-ls-itest-disable-detaches-only-this-buffer ()
   "Disabling the mode in one buffer leaves the server and other buffers alone."
   (eglot-csharp-itest--with-fixture dir
     (let (closed)
@@ -165,5 +173,5 @@ project's own code then binds to that copy."
             (should (eq (eglot-current-server) server)))
           (should (jsonrpc-running-p server)))))))
 
-(provide 'eglot-csharp-integration-tests)
-;;; eglot-csharp-integration-tests.el ends here
+(provide 'eglot-csharp-csharp-ls-integration-tests)
+;;; eglot-csharp-csharp-ls-integration-tests.el ends here

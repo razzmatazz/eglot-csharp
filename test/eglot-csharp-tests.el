@@ -256,7 +256,7 @@ They must encode through jsonrpc; see CONTRIBUTING.md."
 
 (ert-deftest eglot-csharp-test-handler-installed-on-setup ()
   "The `csharp:/' handler is added by `eglot-csharp--setup', not by loading."
-  (let ((entry (cons "\\`csharp:/" #'eglot-csharp--metadata-uri-handler))
+  (let ((entry (cons eglot-csharp--metadata-uri-regexp #'eglot-csharp--metadata-uri-handler))
         (file-name-handler-alist
          (seq-remove (lambda (e) (eq (cdr e) #'eglot-csharp--metadata-uri-handler))
                      file-name-handler-alist)))

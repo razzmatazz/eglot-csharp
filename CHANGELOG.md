@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 * Add support for Microsoft's Roslyn language server; `eglot-csharp-server` picks the server, by default whichever is installed.
+* With Roslyn, decompiled and source-generated code opens read-only on the same server, and navigates on from there.
 * `eglot-csharp-server-program` now defaults to the chosen server's usual command, and accepts a list with arguments.
 * Find servers in `~/.dotnet/tools` even when it isn't on `exec-path`.
 * Test against Roslyn in CI.
