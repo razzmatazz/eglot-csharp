@@ -92,6 +92,14 @@ for example in a project's `.dir-locals.el`:
           . (:csharp (:analyzersEnabled t :locale "en-US"))))))
 ```
 
+## Known limitations
+
+To recheck with newer eglot and csharp-ls:
+
+- In `.cshtml` on Emacs 31 (eglot 1.24), the end tag csharp-ls adds on `>` leaves point
+  after it rather than between the tags.
+- On Emacs 31, csharp-ls's semantic tokens on HTML tags and attributes hide web-mode's colours.
+
 ## Development
 
 `make ci` builds, lints and tests in Docker; see [CONTRIBUTING.md](CONTRIBUTING.md).
