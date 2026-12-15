@@ -221,7 +221,10 @@ The control for the `.cshtml' test below."
     (should (eglot-csharp-csharp-ls-itest--semantic-faces "Console"))))
 
 (ert-deftest eglot-csharp-csharp-ls-itest-cshtml-semantic-tokens ()
-  "A `.cshtml' buffer gets semantic token faces and keeps web-mode's."
+  "A `.cshtml' buffer gets semantic token faces and keeps web-mode's.
+Fails on Emacs 31, where the tokens hide web-mode's faces; see README,
+\"Known limitations\"."
+  :expected-result (if (>= emacs-major-version 31) :failed :passed)
   (skip-unless (fboundp 'eglot-semantic-tokens-mode))
   (eglot-csharp-itest--with-fixture dir
     (eglot-csharp-itest--visit dir "Pages/Index.cshtml")
