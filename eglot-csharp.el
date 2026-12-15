@@ -10,7 +10,7 @@
 ;; Maintainer: Saulius Menkevičius <sauliusmenkevicius@fastmail.com>
 ;; URL: https://github.com/razzmatazz/eglot-csharp
 ;; Keywords: convenience, languages, csharp, dotnet
-;; Package-Requires: ((emacs "30.1") (eglot "1.16") (jsonrpc "1.0.0"))
+;; Package-Requires: ((emacs "30.1") (eglot "1.16") (jsonrpc "1.0.0") (web-mode "17.3"))
 
 ;; This file is NOT part of GNU Emacs.
 
@@ -271,8 +271,7 @@ PATH and ARGS.  See DESIGN.md, \"Mechanism 4\"."
 (define-derived-mode eglot-csharp-cshtml-mode web-mode "Razor"
   "Major mode for ASP.NET Core Razor (`.cshtml') files.
 `web-mode' under its own name, so eglot can tell these buffers apart.
-Needs `web-mode' installed, and an `auto-mode-alist' entry, as the
-README shows.")
+Needs an `auto-mode-alist' entry, as the README shows.")
 
 ;;; Minor mode
 

@@ -73,8 +73,8 @@ Or by hand, from a clone:
 does the same for one buffer. Turning it off detaches only that buffer; `M-x
 eglot-shutdown` stops the server.
 
-The `.cshtml` lines are for Razor views and need [`web-mode`](https://web-mode.org/),
-installed separately; leave them out if you don't use Razor.
+The `.cshtml` lines are for Razor views, which open in a
+[`web-mode`](https://web-mode.org/) derivative; leave them out if you don't use Razor.
 
 ## Customization
 

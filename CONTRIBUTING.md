@@ -19,9 +19,9 @@ make melpazoid  # MELPA's review checks, as before a submission; reports in .ci/
 ```
 
 `make ci` builds a local `eglot-csharp-test:emacs-$EMACS` image from the
-`Dockerfile` and runs `eask install-deps --dev` in it, so dependencies,
-including the dev-only `web-mode`, are installed in the container. After
-that, `compile`, `lint` and `test` can run on their own. `EMACS` picks the
+`Dockerfile` and runs `eask install-deps --dev` in it, so dependencies are
+installed in the container. After that, `compile`, `lint` and `test` can run
+on their own. `EMACS` picks the
 release, 31.1 by default:
 
 ```sh
