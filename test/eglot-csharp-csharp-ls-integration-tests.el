@@ -135,7 +135,6 @@ Needs csharp-ls 0.30.0; 0.29.0 returns only the declaration."
 
 (ert-deftest eglot-csharp-csharp-ls-itest-cshtml-shares-connection ()
   "A `.cshtml' buffer joins the `.cs' buffers' server and navigates from it."
-  (skip-unless (require 'web-mode nil t))
   (eglot-csharp-itest--with-fixture dir
     (eglot-csharp-itest--visit dir "Program.cs")
     (let ((server (eglot-current-server)))
@@ -187,7 +186,6 @@ Needs csharp-ls 0.30.0; 0.29.0 returns only the declaration."
 
 (ert-deftest eglot-csharp-csharp-ls-itest-cshtml-closes-tag ()
   "Typing `>' after a start tag in `.cshtml' adds its end tag."
-  (skip-unless (require 'web-mode nil t))
   (eglot-csharp-itest--with-fixture dir
     (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir)
                    "<div></div>"))))
@@ -224,8 +222,7 @@ The control for the `.cshtml' test below."
 
 (ert-deftest eglot-csharp-csharp-ls-itest-cshtml-semantic-tokens ()
   "A `.cshtml' buffer gets semantic token faces and keeps web-mode's."
-  (skip-unless (and (fboundp 'eglot-semantic-tokens-mode)
-                    (require 'web-mode nil t)))
+  (skip-unless (fboundp 'eglot-semantic-tokens-mode))
   (eglot-csharp-itest--with-fixture dir
     (eglot-csharp-itest--visit dir "Pages/Index.cshtml")
     (should eglot-semantic-tokens-mode)
