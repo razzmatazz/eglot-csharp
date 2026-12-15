@@ -76,7 +76,8 @@ shape is broken."
         (eglot-csharp-server-program nil))
     (eglot-csharp-test--with-installed '("csharp-ls" "roslyn-language-server")
       (should (equal (eglot-csharp--contact)
-                     '(eglot-csharp--csharp-ls-server "/bin/csharp-ls"))))))
+                     '(eglot-csharp--csharp-ls-server
+                       "/bin/csharp-ls" "server" "--stdio"))))))
 
 (ert-deftest eglot-csharp-test-auto-falls-back-to-roslyn ()
   "`auto' starts Roslyn when only Roslyn is installed."

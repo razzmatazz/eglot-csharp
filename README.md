@@ -26,7 +26,7 @@ dotnet tool install -g roslyn-language-server --prerelease   # Roslyn (prereleas
 By default csharp-ls is used if installed, otherwise Roslyn; set `eglot-csharp-server`
 to choose. Servers are found on `exec-path` or in `~/.dotnet/tools`.
 
-- **csharp-ls** 0.29.0+ needs the .NET 11 SDK to run, though your projects can target
+- **csharp-ls** 0.30.0+ needs the .NET 11 SDK to run, though your projects can target
   older .NET versions. Everything above works with it.
 - **Roslyn** needs each project restored (`dotnet restore` or a build) before you open it,
   and eglot 1.20+ (bundled with Emacs 31) for diagnostics. No `.cshtml` support yet.
