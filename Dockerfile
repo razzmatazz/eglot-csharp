@@ -36,7 +36,7 @@ ENV PATH="/opt/emacs/bin:/root/.local/bin:$PATH"
 RUN curl -fsSL https://raw.githubusercontent.com/emacs-eask/cli/master/webinstall/install.sh | sh
 
 # The .NET SDK, which both servers' integration tests need.  Ubuntu 26.04
-# packages only SDK 10, and csharp-ls 0.29.0 needs SDK 11.
+# packages only SDK 10, and csharp-ls 0.29.0+ needs SDK 11.
 FROM test AS dotnet
 
 RUN apt-get update && \
@@ -59,7 +59,7 @@ RUN dotnet restore /tmp/fixtures/hello/Hello.sln && rm -rf /tmp/fixtures
 # Bump CSHARP_LS on purpose, not by accident.
 FROM dotnet AS csharp-ls
 
-ARG CSHARP_LS=0.29.0
+ARG CSHARP_LS=0.30.0
 RUN dotnet tool install --global csharp-ls --version "$CSHARP_LS"
 
 # For test/eglot-csharp-roslyn-integration-tests.el: Microsoft's Roslyn
