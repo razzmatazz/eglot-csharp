@@ -18,7 +18,7 @@
 ;;   - a `.cshtml' buffer shares the `.cs' buffers' connection and
 ;;     navigates into C#.
 ;;
-;; Needs the .NET 11 SDK and csharp-ls 0.29.0, which the Dockerfile's
+;; Needs the .NET 11 SDK and csharp-ls 0.30.0, which the Dockerfile's
 ;; `csharp-ls' stage adds:
 ;;   make csharp-ls-image integration-csharp-ls
 ;;
@@ -94,7 +94,7 @@ That reaches csharp-ls after `initialize'."
         (should (string-suffix-p "/System.Console.cs" buffer-file-name))
         (should buffer-read-only)
         (should (eq (eglot-current-server) server))
-        ;; The `eglot-path-to-uri' advice.  csharp-ls 0.29.0 also resolves
+        ;; The `eglot-path-to-uri' advice.  csharp-ls 0.30.0 also resolves
         ;; the definition below from the cache file's `file://' URI, so
         ;; navigating alone wouldn't catch its loss.
         (should (string-prefix-p
@@ -127,8 +127,7 @@ project's own code then binds to that copy."
 
 (ert-deftest eglot-csharp-csharp-ls-itest-navigate-into-source-generated-code ()
   "Go to implementation reaches source-generated code, read-only.
-csharp-ls 0.29.0 returns only the declaration, so this is expected to fail."
-  :expected-result :failed
+Needs csharp-ls 0.30.0; 0.29.0 returns only the declaration."
   (eglot-csharp-itest--with-fixture dir
     (eglot-csharp-itest--source-generated dir)))
 
