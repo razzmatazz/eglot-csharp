@@ -248,7 +248,6 @@ They must encode through jsonrpc; see CONTRIBUTING.md."
 
 (ert-deftest eglot-csharp-test-cshtml-mode-derives-from-web-mode ()
   "eglot-csharp-cshtml-mode is a thin web-mode derivative."
-  (skip-unless (require 'web-mode nil t))
   (with-temp-buffer
     (eglot-csharp-cshtml-mode)
     (should (derived-mode-p 'web-mode))))
