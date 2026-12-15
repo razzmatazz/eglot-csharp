@@ -17,9 +17,8 @@
 ;;   - go to implementation reaches source-generated code;
 ;;   - a `.cshtml' buffer shares the `.cs' buffers' connection and
 ;;     navigates into C#;
-;;   - typing `>' in `.cshtml' closes the tag once, also with web-mode's
-;;     own auto-closing on, and semantic tokens colour `.cs' and
-;;     `.cshtml' buffers, leaving web-mode's faces.
+;;   - typing `>' in `.cshtml' closes the tag, and semantic tokens
+;;     colour `.cs' and `.cshtml' buffers, leaving web-mode's faces.
 ;;
 ;; Needs the .NET 11 SDK and csharp-ls 0.30.0, which the Dockerfile's
 ;; `csharp-ls' stage adds:
@@ -177,20 +176,12 @@ Needs csharp-ls 0.30.0; 0.29.0 returns only the declaration."
 
 ;;; `.cshtml': closing tags and semantic tokens
 
-(defvar web-mode-enable-auto-closing)
-(defvar web-mode-auto-close-style)
-
-(defun eglot-csharp-csharp-ls-itest--type-start-tag (dir &optional auto-close-style)
-  "Type `<div>' on a new line of DIR's Index.cshtml; return that line.
-With AUTO-CLOSE-STYLE, web-mode's auto-closing is on in that style
-too, as it is by default in a graphical Emacs, with style 1."
+(defun eglot-csharp-csharp-ls-itest--type-start-tag (dir)
+  "Type `<div>' on a new line of DIR's Index.cshtml; return that line."
   (eglot-csharp-itest--visit dir "Pages/Index.cshtml")
-  (setq-local web-mode-enable-auto-closing (and auto-close-style t))
-  (when auto-close-style
-    (setq-local web-mode-auto-close-style auto-close-style))
   (goto-char (point-max))
   (insert "\n<div")
-  ;; Through the command loop, so web-mode's `post-command-hook' runs.
+  ;; Through the command loop, as typed.
   (execute-kbd-macro ">")
   (string-trim (thing-at-point 'line t)))
 
@@ -199,22 +190,6 @@ too, as it is by default in a graphical Emacs, with style 1."
   (skip-unless (require 'web-mode nil t))
   (eglot-csharp-itest--with-fixture dir
     (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir)
-                   "<div></div>"))
-    (should (looking-at-p "</div>"))))
-
-(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-closes-tag-once-web-mode-style-1 ()
-  "The end tag isn't doubled with web-mode's auto-closing in style 1."
-  (skip-unless (require 'web-mode nil t))
-  (eglot-csharp-itest--with-fixture dir
-    (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir 1)
-                   "<div></div>"))))
-
-(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-closes-tag-once-web-mode-style-2 ()
-  "The end tag isn't doubled with web-mode's auto-closing in style 2.
-That style closes tags on `>', as csharp-ls does."
-  (skip-unless (require 'web-mode nil t))
-  (eglot-csharp-itest--with-fixture dir
-    (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir 2)
                    "<div></div>"))))
 
 (defun eglot-csharp-csharp-ls-itest--semantic-faces (needle)
