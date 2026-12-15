@@ -104,7 +104,7 @@ Nil lets the server pick."
   "A connection to Microsoft's Roslyn language server.")
 
 (defconst eglot-csharp--servers
-  '((csharp-ls eglot-csharp--csharp-ls-server "csharp-ls")
+  '((csharp-ls eglot-csharp--csharp-ls-server "csharp-ls" "server" "--stdio")
     (roslyn eglot-csharp--roslyn-server "roslyn-language-server" "--stdio"))
   "(NAME CLASS PROGRAM ARGS...) for each server, in `auto' order.")
 
