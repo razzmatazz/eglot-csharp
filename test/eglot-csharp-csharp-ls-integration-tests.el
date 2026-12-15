@@ -16,7 +16,10 @@
 ;;     and opening them leaves the project's own code bound as before;
 ;;   - go to implementation reaches source-generated code;
 ;;   - a `.cshtml' buffer shares the `.cs' buffers' connection and
-;;     navigates into C#.
+;;     navigates into C#;
+;;   - typing `>' in `.cshtml' closes the tag once, also with web-mode's
+;;     own auto-closing on, and semantic tokens colour `.cs' and
+;;     `.cshtml' buffers, leaving web-mode's faces.
 ;;
 ;; Needs the .NET 11 SDK and csharp-ls 0.30.0, which the Dockerfile's
 ;; `csharp-ls' stage adds:
@@ -171,6 +174,101 @@ Needs csharp-ls 0.30.0; 0.29.0 returns only the declaration."
           (with-current-buffer other
             (should (eq (eglot-current-server) server)))
           (should (jsonrpc-running-p server)))))))
+
+;;; `.cshtml': closing tags and semantic tokens
+
+(defvar web-mode-enable-auto-closing)
+(defvar web-mode-auto-close-style)
+
+(defun eglot-csharp-csharp-ls-itest--type-start-tag (dir &optional auto-close-style)
+  "Type `<div>' on a new line of DIR's Index.cshtml; return that line.
+With AUTO-CLOSE-STYLE, web-mode's auto-closing is on in that style
+too, as it is by default in a graphical Emacs, with style 1."
+  (eglot-csharp-itest--visit dir "Pages/Index.cshtml")
+  (setq-local web-mode-enable-auto-closing (and auto-close-style t))
+  (when auto-close-style
+    (setq-local web-mode-auto-close-style auto-close-style))
+  (goto-char (point-max))
+  (insert "\n<div")
+  ;; Through the command loop, so web-mode's `post-command-hook' runs.
+  (execute-kbd-macro ">")
+  (string-trim (thing-at-point 'line t)))
+
+(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-closes-tag ()
+  "Typing `>' after a start tag in `.cshtml' adds its end tag."
+  (skip-unless (require 'web-mode nil t))
+  (eglot-csharp-itest--with-fixture dir
+    (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir)
+                   "<div></div>"))
+    (should (looking-at-p "</div>"))))
+
+(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-closes-tag-once-web-mode-style-1 ()
+  "The end tag isn't doubled with web-mode's auto-closing in style 1."
+  (skip-unless (require 'web-mode nil t))
+  (eglot-csharp-itest--with-fixture dir
+    (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir 1)
+                   "<div></div>"))))
+
+(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-closes-tag-once-web-mode-style-2 ()
+  "The end tag isn't doubled with web-mode's auto-closing in style 2.
+That style closes tags on `>', as csharp-ls does."
+  (skip-unless (require 'web-mode nil t))
+  (eglot-csharp-itest--with-fixture dir
+    (should (equal (eglot-csharp-csharp-ls-itest--type-start-tag dir 2)
+                   "<div></div>"))))
+
+(defun eglot-csharp-csharp-ls-itest--semantic-faces (needle)
+  "Return the `eglot-semantic-' faces on the first match for NEEDLE.
+Fontifies the buffer until the server's tokens arrive, or fails."
+  (goto-char (point-min))
+  (re-search-forward needle)
+  (let* ((pos (match-beginning 0))
+         (faces (lambda ()
+                  (seq-filter (lambda (f)
+                                (string-prefix-p "eglot-semantic-"
+                                                 (symbol-name f)))
+                              (ensure-list (get-text-property pos 'face))))))
+    ;; Batch Emacs has no font-lock-mode or jit-lock, so fontify by hand
+    ;; until a response has come back and repainted.
+    (ignore-errors
+      (eglot-csharp-itest--wait
+       "semantic tokens" 30
+       (lambda ()
+         (font-lock-fontify-region (point-min) (point-max))
+         (funcall faces))))
+    (funcall faces)))
+
+(ert-deftest eglot-csharp-csharp-ls-itest-cs-semantic-tokens ()
+  "A `.cs' buffer gets csharp-ls's semantic token faces.
+The control for the `.cshtml' test below."
+  (skip-unless (fboundp 'eglot-semantic-tokens-mode))
+  (eglot-csharp-itest--with-fixture dir
+    (eglot-csharp-itest--visit dir "Program.cs")
+    (should eglot-semantic-tokens-mode)
+    (should (eglot-csharp-csharp-ls-itest--semantic-faces "Console"))))
+
+(ert-deftest eglot-csharp-csharp-ls-itest-cshtml-semantic-tokens ()
+  "A `.cshtml' buffer gets semantic token faces and keeps web-mode's."
+  (skip-unless (and (fboundp 'eglot-semantic-tokens-mode)
+                    (require 'web-mode nil t)))
+  (eglot-csharp-itest--with-fixture dir
+    (eglot-csharp-itest--visit dir "Pages/Index.cshtml")
+    (should eglot-semantic-tokens-mode)
+    (let ((tag-faces (lambda ()
+                       ;; web-mode paints `font-lock-face', which Emacs
+                       ;; shows only where there's no `face'.
+                       (goto-char (point-min))
+                       (search-forward "<p")
+                       (ensure-list (or (get-text-property (1- (point)) 'face)
+                                        (get-text-property (1- (point))
+                                                           'font-lock-face))))))
+      ;; web-mode's own faces first, so a failure below is the tokens'.
+      (eglot-semantic-tokens-mode -1)
+      (font-lock-fontify-region (point-min) (point-max))
+      (should (memq 'web-mode-html-tag-face (funcall tag-faces)))
+      (eglot-semantic-tokens-mode 1)
+      (should (eglot-csharp-csharp-ls-itest--semantic-faces "Greeting"))
+      (should (memq 'web-mode-html-tag-face (funcall tag-faces))))))
 
 (provide 'eglot-csharp-csharp-ls-integration-tests)
 ;;; eglot-csharp-csharp-ls-integration-tests.el ends here
