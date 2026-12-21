@@ -49,6 +49,7 @@
 (require 'subr-x)
 (require 'cl-lib)
 (require 'eieio)
+(require 'web-mode)
 
 ;;; Customization
 
@@ -264,8 +265,6 @@ PATH and ARGS.  See DESIGN.md, \"Mechanism 4\"."
     (setq buffer-read-only t)))
 
 ;;; `.cshtml' (Razor) support
-
-(declare-function web-mode "ext:web-mode")
 
 ;;;###autoload
 (define-derived-mode eglot-csharp-cshtml-mode web-mode "Razor"

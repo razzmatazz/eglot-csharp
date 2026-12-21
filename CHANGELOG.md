@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 * **Breaking:** `.cshtml` files are no longer claimed automatically; see README to opt in.
 * Disabling `eglot-csharp-mode` in a buffer no longer stops the project's server.
 * `web-mode` is now a dependency, so `eglot-csharp-cshtml-mode` always works.
+* Loading eglot-csharp now loads `web-mode` too.
 
 ## [0.2.1] - 2026-10-20
 * Fix settings never reaching csharp-ls when a boolean option was off. Reported by Craig Brozefsky.
