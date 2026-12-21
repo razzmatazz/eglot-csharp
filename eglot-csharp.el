@@ -43,12 +43,9 @@
 ;;; Code:
 
 (require 'eglot)
+(require 'eieio)
 (require 'jsonrpc)
 (require 'project)
-(require 'seq)
-(require 'subr-x)
-(require 'cl-lib)
-(require 'eieio)
 (require 'web-mode)
 
 ;;; Customization
@@ -118,11 +115,8 @@ The URI's basename, without its query, in
   (let* ((proj-root (project-root (project-current t)))
          (cache-dir (expand-file-name eglot-csharp--metadata-cache-directory
                                       proj-root))
-         ;; Not `file-name-nondirectory', which would call this package's
-         ;; URI handler again.
-         (path      (car (split-string uri "?")))
-         (basename  (and (string-match "/\\([^/]+\\)\\'" path)
-                         (match-string 1 path))))
+         ;; Not `file-name-nondirectory', which would call our URI handler.
+         (basename  (car (last (split-string (car (split-string uri "?")) "/")))))
     (expand-file-name basename cache-dir)))
 
 (defun eglot-csharp--roslyn-decompiled-file-p (file)
@@ -133,14 +127,12 @@ The URI's basename, without its query, in
   "Return this package's connection for the current buffer, or nil.
 That's the project's, or for source Roslyn decompiled, the Roslyn
 connection that navigated there; see DESIGN.md, \"Mechanism 6\"."
-  (or (when-let* ((project (eglot--current-project))
-                  (servers (gethash project eglot--servers-by-project)))
-        (cl-find-if (lambda (s) (cl-typep s 'eglot-csharp--server)) servers))
-      (when-let* (((eglot-csharp--roslyn-decompiled-file-p buffer-file-name))
-                  (server (gethash (expand-file-name buffer-file-name)
-                                   eglot--servers-by-xrefed-file))
-                  ((cl-typep server 'eglot-csharp--roslyn-server)))
-        server)))
+  (or (seq-find (lambda (s) (object-of-class-p s 'eglot-csharp--server))
+                (gethash (eglot--current-project) eglot--servers-by-project))
+      (when (eglot-csharp--roslyn-decompiled-file-p buffer-file-name)
+        (let ((server (gethash (expand-file-name buffer-file-name)
+                               eglot--servers-by-xrefed-file)))
+          (and (eglot-csharp--roslyn-server-p server) server)))))
 
 (defun eglot-csharp--metadata-uri-sidecar-file (cache-file)
   "Return the file next to CACHE-FILE that records the URI it came from.
@@ -218,9 +210,7 @@ Skips hidden directories and `bin', `obj' and `node_modules'."
          (lambda (dir)
            (not (string-match-p "\\`\\(?:\\..*\\|bin\\|obj\\|node_modules\\)\\'"
                                 (file-name-nondirectory dir)))))
-        (lambda (a b)
-          (let ((da (cl-count ?/ a)) (db (cl-count ?/ b)))
-            (if (= da db) (string< a b) (< da db))))))
+        :key (lambda (f) (list (length (split-string f "/")) f))))
 
 (defun eglot-csharp--roslyn-open-notification (root)
   "Return (METHOD PARAMS) that has Roslyn open the solution under ROOT.
@@ -244,9 +234,9 @@ Runs in the starting buffer, so dir-locals apply."
 
 (defun eglot-csharp--roslyn-open (server)
   "Have SERVER, if a Roslyn connection, open its project's solution."
-  (when-let* (((cl-typep server 'eglot-csharp--roslyn-server))
-              (notification (eglot-csharp--open-notification server)))
-    (jsonrpc-notify server (car notification) (cadr notification))))
+  (when (eglot-csharp--roslyn-server-p server)
+    (when-let* ((notification (eglot-csharp--open-notification server)))
+      (apply #'jsonrpc-notify server notification))))
 
 ;;; Transitive navigation inside decompiled/generated buffers
 
@@ -284,8 +274,6 @@ Needs an `auto-mode-alist' entry, as the README shows.")
 When enabled, joins the project's running connection, if there is one,
 or starts the server `eglot-csharp-server' picks.  When disabled, eglot
 stops managing this buffer; the server keeps running."
-  :init-value nil
-  :lighter nil
   :keymap eglot-csharp-mode-map
   (if eglot-csharp-mode
       (eglot-csharp--activate)
@@ -300,9 +288,9 @@ stops managing this buffer; the server keeps running."
 Otherwise eglot would start a second server for it; see DESIGN.md."
   ;; For a file outside SERVER's project, where eglot wouldn't look.
   (setq eglot--cached-server server)
-  (cl-pushnew (cons major-mode (eglot-csharp--language-id-for-mode major-mode))
-              (eglot--languages server)
-              :key #'car)
+  (unless (assq major-mode (eglot--languages server))
+    (push (cons major-mode (eglot-csharp--language-id-for-mode major-mode))
+          (eglot--languages server)))
   (eglot--maybe-activate-editing-mode))
 
 (defun eglot-csharp--executable (program)
@@ -331,12 +319,10 @@ or roslyn-language-server (%s)"
                   (or (assq name eglot-csharp--servers)
                       (user-error "Unknown `eglot-csharp-server': %S" name)))))
     (cons (nth 1 entry)
-          (cond ((stringp eglot-csharp-server-program)
-                 (list eglot-csharp-server-program))
-                (eglot-csharp-server-program)
-                (t (cons (or (eglot-csharp--executable (nth 2 entry))
-                             (nth 2 entry))
-                         (nthcdr 3 entry)))))))
+          (if eglot-csharp-server-program
+              (ensure-list eglot-csharp-server-program)
+            (cons (or (eglot-csharp--executable (nth 2 entry)) (nth 2 entry))
+                  (nthcdr 3 entry))))))
 
 (defun eglot-csharp--setup ()
   "Install the global pieces this package's connections need.
