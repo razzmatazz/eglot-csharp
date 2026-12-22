@@ -6,8 +6,6 @@ ARG EMACS=31.1
 FROM ubuntu:26.04 AS build
 
 ARG EMACS
-# For master, the commit to build, so a new one isn't served from cache.
-ARG EMACS_COMMIT
 
 # GnuTLS is for fetching packages; git, autoconf, automake and texinfo
 # are for building from git.
@@ -17,6 +15,10 @@ RUN apt-get update && \
       git autoconf automake texinfo \
       libgnutls28-dev libncurses-dev zlib1g-dev && \
     rm -rf /var/lib/apt/lists/*
+
+# For master, the commit to build, so a new one isn't served from cache.
+# Declared here so a new commit doesn't redo the packages above.
+ARG EMACS_COMMIT
 
 # From GitHub's mirror, as Savannah is often slow: master, or a release's
 # emacs-X.Y tag.

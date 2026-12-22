@@ -22,7 +22,8 @@ make melpazoid  # MELPA's review checks, as before a submission; reports in .ci/
 `Dockerfile` and runs `eask install-deps --dev` in it, so dependencies are
 installed in the container. After that, `compile`, `lint` and `test` can run
 on their own. `EMACS` picks the
-release, 31.1 by default, or `master` to build Emacs's development branch:
+release, 31.1 by default, or `master` to build Emacs's development branch;
+add `EMACS_COMMIT=latest` to rebuild that from its newest commit:
 
 ```sh
 make ci EMACS=30.2
