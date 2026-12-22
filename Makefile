@@ -1,5 +1,9 @@
-# The Emacs release to run, e.g. 30.2 or 31.1, see the Dockerfile.
+# The Emacs release to run, e.g. 30.2 or 31.1, or master, see the Dockerfile.
 EMACS ?= 31.1
+# For master, its latest commit, so a new one rebuilds the image.
+ifeq ($(EMACS),master)
+  EMACS_COMMIT ?= $(shell git ls-remote https://github.com/emacs-mirror/emacs.git refs/heads/master 2>/dev/null | cut -f1)
+endif
 IMAGE := eglot-csharp-test:emacs-$(EMACS)
 CSHARP_LS_IMAGE := eglot-csharp-csharp-ls:emacs-$(EMACS)
 ROSLYN_IMAGE := eglot-csharp-roslyn:emacs-$(EMACS)
@@ -24,7 +28,7 @@ ci: clean
 	$(MAKE) -j3 compile lint test
 
 image:
-	$(DOCKER) build --build-arg EMACS=$(EMACS) --target test -t $(IMAGE) .
+	$(DOCKER) build --build-arg EMACS=$(EMACS) --build-arg EMACS_COMMIT=$(EMACS_COMMIT) --target test -t $(IMAGE) .
 
 deps:
 	$(RUN) eask install-deps --dev
@@ -56,10 +60,10 @@ ROSLYN_TESTS := test/eglot-csharp-roslyn-integration-tests.el
 
 # The image above plus the .NET SDK and each server.
 csharp-ls-image:
-	$(DOCKER) build --build-arg EMACS=$(EMACS) --target csharp-ls -t $(CSHARP_LS_IMAGE) .
+	$(DOCKER) build --build-arg EMACS=$(EMACS) --build-arg EMACS_COMMIT=$(EMACS_COMMIT) --target csharp-ls -t $(CSHARP_LS_IMAGE) .
 
 roslyn-image:
-	$(DOCKER) build --build-arg EMACS=$(EMACS) --target roslyn -t $(ROSLYN_IMAGE) .
+	$(DOCKER) build --build-arg EMACS=$(EMACS) --build-arg EMACS_COMMIT=$(EMACS_COMMIT) --target roslyn -t $(ROSLYN_IMAGE) .
 
 # The integration tests, against real servers.  Slow, so not part of ci;
 # each needs its image built first.

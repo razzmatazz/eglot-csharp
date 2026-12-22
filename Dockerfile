@@ -1,20 +1,30 @@
-# EMACS is the GNU release to build, e.g. 30.2 or 31.1.  Ubuntu 26.04
-# packages only Emacs 30, so every version is built the same way.
+# EMACS is the GNU release to build, e.g. 30.2 or 31.1, or master for the
+# development branch.  Ubuntu 26.04 packages only Emacs 30, so every
+# version is built the same way.
 ARG EMACS=31.1
 
 FROM ubuntu:26.04 AS build
 
 ARG EMACS
+# For master, the commit to build, so a new one isn't served from cache.
+ARG EMACS_COMMIT
 
-# GnuTLS is for fetching packages.
+# GnuTLS is for fetching packages; git, autoconf, automake and texinfo
+# are for building from git.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      build-essential pkg-config curl ca-certificates xz-utils \
+      build-essential pkg-config ca-certificates \
+      git autoconf automake texinfo \
       libgnutls28-dev libncurses-dev zlib1g-dev && \
     rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL --retry 5 https://ftp.gnu.org/gnu/emacs/emacs-${EMACS}.tar.xz | tar xJ -C /tmp && \
-    cd /tmp/emacs-${EMACS} && \
+# From GitHub's mirror, as Savannah is often slow: master, or a release's
+# emacs-X.Y tag.
+RUN if [ "$EMACS" = master ]; then ref=master; else ref="emacs-$EMACS"; fi && \
+    git clone --depth 1 --branch "$ref" \
+      https://github.com/emacs-mirror/emacs.git /tmp/emacs && \
+    cd /tmp/emacs && \
+    ./autogen.sh && \
     ./configure --prefix=/opt/emacs \
                 --without-x --without-native-compilation \
                 --without-sound --without-dbus --without-selinux && \
