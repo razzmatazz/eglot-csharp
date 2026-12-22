@@ -4,9 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Weekly, so the Emacs master job follows that branch between pushes.
-  schedule:
-    - cron: "0 6 * * 1"
 
 jobs:
   test:
