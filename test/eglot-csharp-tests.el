@@ -24,17 +24,17 @@
 (require 'eglot-csharp)
 (require 'cl-lib)
 
-;;; eglot-csharp--language-id-for-mode
+;;; eglot-csharp--major-mode-language-id
 
-(ert-deftest eglot-csharp-test-language-id-for-cshtml-mode ()
+(ert-deftest eglot-csharp-test-cshtml-language-id ()
   "cshtml mode maps to the \"razor\" languageId."
-  (should (equal (eglot-csharp--language-id-for-mode 'eglot-csharp-cshtml-mode)
+  (should (equal (eglot-csharp--major-mode-language-id 'eglot-csharp-cshtml-mode)
                  "razor")))
 
-(ert-deftest eglot-csharp-test-language-id-for-csharp-modes ()
+(ert-deftest eglot-csharp-test-csharp-language-id ()
   "csharp-mode and csharp-ts-mode both map to the \"csharp\" languageId."
-  (should (equal (eglot-csharp--language-id-for-mode 'csharp-mode) "csharp"))
-  (should (equal (eglot-csharp--language-id-for-mode 'csharp-ts-mode) "csharp")))
+  (should (equal (eglot-csharp--major-mode-language-id 'csharp-mode) "csharp"))
+  (should (equal (eglot-csharp--major-mode-language-id 'csharp-ts-mode) "csharp")))
 
 ;;; eglot-csharp--contact
 

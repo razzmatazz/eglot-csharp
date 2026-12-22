@@ -279,7 +279,7 @@ stops managing this buffer; the server keeps running."
       (eglot-csharp--activate)
     (eglot-csharp--deactivate)))
 
-(defun eglot-csharp--language-id-for-mode (mode)
+(defun eglot-csharp--major-mode-language-id (mode)
   "Return the LSP `languageId' for MODE: \"razor\" or \"csharp\"."
   (if (eq mode 'eglot-csharp-cshtml-mode) "razor" "csharp"))
 
@@ -289,7 +289,7 @@ Otherwise eglot would start a second server for it; see DESIGN.md."
   ;; For a file outside SERVER's project, where eglot wouldn't look.
   (setq eglot--cached-server server)
   (unless (assq major-mode (eglot--languages server))
-    (push (cons major-mode (eglot-csharp--language-id-for-mode major-mode))
+    (push (cons major-mode (eglot-csharp--major-mode-language-id major-mode))
           (eglot--languages server)))
   (eglot--maybe-activate-editing-mode))
 
@@ -338,7 +338,7 @@ Run each time `eglot-csharp-mode' is enabled; repeating it does nothing."
   (eglot-csharp--setup)
   (add-to-list 'eglot-server-programs
                (cons (list major-mode
-                           :language-id (eglot-csharp--language-id-for-mode major-mode))
+                           :language-id (eglot-csharp--major-mode-language-id major-mode))
                      #'eglot-csharp--contact))
   (eglot-csharp--maybe-mark-metadata-buffer-read-only)
   (if-let* ((server (eglot-csharp--find-server)))
