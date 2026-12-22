@@ -1,8 +1,9 @@
 # The Emacs release to run, e.g. 30.2 or 31.1, or master, see the Dockerfile.
 EMACS ?= 31.1
-# For master, its latest commit, so a new one rebuilds the image.
-ifeq ($(EMACS),master)
-  EMACS_COMMIT ?= $(shell git ls-remote https://github.com/emacs-mirror/emacs.git refs/heads/master 2>/dev/null | cut -f1)
+# For master, the commit to build.  Left empty, a cached image is reused;
+# EMACS_COMMIT=latest builds master's newest commit, as CI does.
+ifeq ($(EMACS_COMMIT),latest)
+  override EMACS_COMMIT := $(shell git ls-remote https://github.com/emacs-mirror/emacs.git refs/heads/master | cut -f1)
 endif
 IMAGE := eglot-csharp-test:emacs-$(EMACS)
 CSHARP_LS_IMAGE := eglot-csharp-csharp-ls:emacs-$(EMACS)
