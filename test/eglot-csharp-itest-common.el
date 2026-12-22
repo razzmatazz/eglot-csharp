@@ -120,6 +120,15 @@ identifier.  Return the buffer xref lands in."
                      :uri (plist-get (eglot--TextDocumentIdentifier) :uri)))))
   (current-buffer))
 
+(defun eglot-csharp-itest--implementations ()
+  "Return the xref items for the implementations of the symbol at point."
+  ;; xref's by-kind methods are new in Emacs 32, replacing the private
+  ;; function eglot used before.
+  (if (fboundp 'xref-backend-xrefs-by-kind)
+      (xref-backend-xrefs-by-kind
+       'eglot (xref-backend-identifier-at-point 'eglot) 'implementation)
+    (eglot--lsp-xrefs-for-method :textDocument/implementation)))
+
 (defun eglot-csharp-itest--source-generated (dir)
   "Go to the implementation of the fixture's generated regex in DIR.
 Assert it's read-only generated code, and return its buffer."
@@ -129,7 +138,7 @@ Assert it's read-only generated code, and return its buffer."
   (backward-char 2)
   ;; Roslyn also returns the declaration here, so eglot would list both;
   ;; pick the other, as from the list.
-  (let* ((items (eglot--lsp-xrefs-for-method :textDocument/implementation))
+  (let* ((items (eglot-csharp-itest--implementations))
          (files (mapcar (lambda (i) (xref-location-group (xref-item-location i)))
                         items))
          (generated (seq-find (lambda (i)
