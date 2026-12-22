@@ -30,8 +30,8 @@ make ci EMACS=30.2
 ```
 
 GitHub Actions (`.github/workflows/test.yml`) runs the same targets on every
-push and PR, against Emacs 30.2 and 31.1, and also against Emacs master,
-weekly too; a master failure doesn't fail the run.
+push and PR, against Emacs 30.2 and 31.1, and also against Emacs master;
+a master failure doesn't fail the run.
 
 `test/eglot-csharp-tests.el` covers in-process logic and never starts a
 real server. `test/eglot-csharp-csharp-ls-integration-tests.el` and
