@@ -22,14 +22,15 @@ make melpazoid  # MELPA's review checks, as before a submission; reports in .ci/
 `Dockerfile` and runs `eask install-deps --dev` in it, so dependencies are
 installed in the container. After that, `compile`, `lint` and `test` can run
 on their own. `EMACS` picks the
-release, 31.1 by default:
+release, 31.1 by default, or `master` to build Emacs's development branch:
 
 ```sh
 make ci EMACS=30.2
 ```
 
 GitHub Actions (`.github/workflows/test.yml`) runs the same targets on every
-push and PR, against Emacs 30.2 and 31.1.
+push and PR, against Emacs 30.2 and 31.1, and also against Emacs master,
+weekly too; a master failure doesn't fail the run.
 
 `test/eglot-csharp-tests.el` covers in-process logic and never starts a
 real server. `test/eglot-csharp-csharp-ls-integration-tests.el` and

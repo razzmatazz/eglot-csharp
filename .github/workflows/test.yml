@@ -4,15 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly, so the Emacs master job follows that branch between pushes.
+  schedule:
+    - cron: "0 6 * * 1"
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Emacs master can break at any time, so it doesn't fail the run.
+    continue-on-error: ${{ matrix.emacs == 'master' }}
 
     strategy:
       fail-fast: false
       matrix:
-        emacs: ["30.2", "31.1"]
+        emacs: ["30.2", "31.1", "master"]
 
     env:
       EMACS: ${{ matrix.emacs }}
@@ -22,6 +27,13 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # For master, its latest commit, so a new one isn't built from cache.
+      - name: Find Emacs commit
+        id: emacs
+        if: matrix.emacs == 'master'
+        run: |
+          echo "commit=$(git ls-remote https://github.com/emacs-mirror/emacs.git refs/heads/master | cut -f1)" >> "$GITHUB_OUTPUT"
+
       # As `make image', but caching the layers, as Emacs is built from
       # source and that takes minutes.
       - name: Build image
@@ -29,7 +41,9 @@ jobs:
         with:
           context: .
           target: test
-          build-args: EMACS=${{ matrix.emacs }}
+          build-args: |
+            EMACS=${{ matrix.emacs }}
+            EMACS_COMMIT=${{ steps.emacs.outputs.commit }}
           tags: eglot-csharp-test:emacs-${{ matrix.emacs }}
           load: true
           cache-from: type=gha,scope=emacs-${{ matrix.emacs }}
@@ -60,7 +74,9 @@ jobs:
         with:
           context: .
           target: csharp-ls
-          build-args: EMACS=${{ matrix.emacs }}
+          build-args: |
+            EMACS=${{ matrix.emacs }}
+            EMACS_COMMIT=${{ steps.emacs.outputs.commit }}
           tags: eglot-csharp-csharp-ls:emacs-${{ matrix.emacs }}
           load: true
           cache-from: |
@@ -77,7 +93,9 @@ jobs:
         with:
           context: .
           target: roslyn
-          build-args: EMACS=${{ matrix.emacs }}
+          build-args: |
+            EMACS=${{ matrix.emacs }}
+            EMACS_COMMIT=${{ steps.emacs.outputs.commit }}
           tags: eglot-csharp-roslyn:emacs-${{ matrix.emacs }}
           load: true
           cache-from: |
