@@ -2,7 +2,7 @@
 
 ;; Copyright (C) 2026 Saulius Menkevičius
 
-;; Version: 0.2.1
+;; Version: 0.3.0
 ;; Author: Saulius Menkevičius <sauliusmenkevicius@fastmail.com>
 ;; Assisted-by: Claude:claude-sonnet-4-6
 ;; Assisted-by: Claude:claude-sonnet-5

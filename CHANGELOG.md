@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-25
 * Add support for Microsoft's Roslyn language server; `eglot-csharp-server` picks the server, by default whichever is installed.
 * With Roslyn, decompiled and source-generated code opens read-only on the same server, and navigates on from there.
 * `eglot-csharp-server-program` now defaults to the chosen server's usual command, and accepts a list with arguments.
