@@ -37,5 +37,14 @@ def write_build_files(recipe: str, repo: Path) -> None:
 
 
 melpazoid.check_containerized_build = write_build_files
+
+# The package is on MELPA now, so the name check, meant for new
+# submissions, would find it there.  Hide only its own name from the
+# list it checks, so similarly named packages are still reported.
+_emacsmirror_packages = melpazoid.emacsmirror_packages
+_own_name = melpazoid.package_name(os.environ['RECIPE'])
+melpazoid.emacsmirror_packages = lambda: {
+    pkg: url for pkg, url in _emacsmirror_packages().items() if pkg != _own_name
+}
 melpazoid.check_melpa_recipe(os.environ['RECIPE'])
 sys.exit(melpazoid._return_code())
